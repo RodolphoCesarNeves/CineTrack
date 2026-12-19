@@ -36,7 +36,7 @@ void main() {
     });
 
     final store = SqliteAppDataStore(
-      databaseFactory: databaseFactoryFfi,
+      factory: databaseFactoryFfi,
       databasePath: inMemoryDatabasePath,
     );
     await store.initialize();
@@ -59,7 +59,7 @@ void main() {
       'cinetrack.media_items.v1': '{invalid',
     });
     final store = SqliteAppDataStore(
-      databaseFactory: databaseFactoryFfi,
+      factory: databaseFactoryFfi,
       databasePath: inMemoryDatabasePath,
     );
     await expectLater(store.initialize(), throwsFormatException);
