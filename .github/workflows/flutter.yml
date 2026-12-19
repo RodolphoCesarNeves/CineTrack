@@ -89,9 +89,11 @@ jobs:
             fi
           done
           echo "Patched ${patched} cached plugin Gradle files."
-          file_picker_gradle=$(find "$pub_hosted" -type f -name build.gradle -path '*/file_picker-*/android/*' -print -quit)
+          # Match only the plugin module's own Gradle file, never the
+          # example app under file_picker/example/android/app.
+          file_picker_gradle=$(find "$pub_hosted" -type f -path '*/file_picker-*/android/build.gradle' -print -quit)
           if [ -z "$file_picker_gradle" ]; then
-            file_picker_gradle=$(find "$pub_hosted" -type f -name build.gradle.kts -path '*/file_picker-*/android/*' -print -quit)
+            file_picker_gradle=$(find "$pub_hosted" -type f -path '*/file_picker-*/android/build.gradle.kts' -print -quit)
           fi
           if [ -z "$file_picker_gradle" ]; then
             echo "file_picker Gradle file was not found in the pub cache" >&2
