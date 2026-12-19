@@ -325,7 +325,38 @@ class ProfileScreen extends StatelessWidget {
       ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
         trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),
       ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Configurações e APIs'), onTap: () => _showApiSettings(context)),
-      const ListTile(leading: Icon(Icons.sync), title: Text('Backup e sincronização JSON')),
+      const SizedBox(height: 16),
+      const _SectionTitle('Backup e sincronização'),
+      Card(
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.file_download_outlined),
+              title: const Text('Exportar backup JSON'),
+              subtitle: const Text('Compartilhar uma cópia dos dados atuais.'),
+              onTap: () => _runBackupAction(context, (state) => state.exportBackup()),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.file_open_outlined),
+              title: const Text('Importar e vincular arquivo'),
+              subtitle: Text(state.linkedBackupPath == null
+                ? 'Escolha um JSON para mesclar e manter vinculado.'
+                : 'Arquivo vinculado: ${state.linkedBackupPath!.split('/').last}'),
+              onTap: () => _runBackupAction(context, (state) => state.importAndLinkBackup()),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.sync),
+              title: const Text('Sincronizar dados'),
+              subtitle: const Text('Mesclar o SQLite e o backup vinculado nos dois sentidos.'),
+              onTap: state.linkedBackupPath == null
+                ? null
+                : () => _runBackupAction(context, (state) => state.syncLinkedBackup()),
+            ),
+          ],
+        ),
+      ),
     ],
   ));
 }
@@ -397,4 +428,22 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 14),
     child: Text(text, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)));
+}
+
+Future<void> _runBackupAction(
+  BuildContext context,
+  Future<void> Function(AppState state) action,
+) async {
+  try {
+    await action(context.read<AppState>());
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Operação de backup concluída.')),
+    );
+  } catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Falha no backup: $error')),
+    );
+  }
 }
