@@ -153,7 +153,7 @@ class MediaRepository {
       .replaceAll(RegExp(r'<[^>]*>'), ' ')
       .replaceAll(RegExp(r'&nbsp;'), ' ')
       .replaceAll(RegExp(r'&amp;'), '&')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
   List<dynamic>? _asList(dynamic value) => value is List ? value : null;
