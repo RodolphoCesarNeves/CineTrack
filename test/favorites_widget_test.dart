@@ -30,6 +30,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(state.favorites.length, 3);
-    expect(find.byTooltip('Remover dos favoritos'), findsOneWidget);
+    expect(find.byTooltip('Remover dos favoritos'), findsNWidgets(3));
   });
 }
