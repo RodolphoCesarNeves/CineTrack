@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -27,7 +28,7 @@ class BackupFileStore {
     final file = selected.files.single;
     final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
     if (bytes == null) throw const FileSystemException('Não foi possível ler o arquivo selecionado.');
-    return String.fromCharCodes(bytes);
+    return utf8.decode(bytes);
   }
 
   Future<void> linkContent(String content) async {
