@@ -47,7 +47,7 @@ class MoviesScreen extends StatelessWidget {
           tooltip: item.isWatched ? 'Desmarcar como assistido' : 'Marcar como assistido',
           onPressed: () => state.toggleMovieWatched(item.id),
           icon: Icon(item.isWatched ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: item.isWatched ? AppTheme.green : null),
+            color: item.isWatched ? AppTheme.green : null),
         ),
       )),
     ],
@@ -59,7 +59,8 @@ class DiscoverScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
     const _SectionTitle('Explorar'),
-    TextField(decoration: InputDecoration(hintText: 'Buscar séries e filmes', prefixIcon: const Icon(Icons.search), filled: true,
+    TextField(decoration: InputDecoration(
+      hintText: 'Buscar séries e filmes', prefixIcon: const Icon(Icons.search), filled: true,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
     const SizedBox(height: 24),
     const _SectionTitle('Em alta'),
@@ -71,7 +72,7 @@ class ListsScreen extends StatelessWidget {
   const ListsScreen({super.key});
   @override
   Widget build(BuildContext context) => const Center(child: Column(mainAxisSize: MainAxisSize.min,
-    children: [Icon(Icons.collections_bookmark_outlined, size: 54), SizedBox(height: 12), Text('Suas listas e coleções') ]));
+    children: [Icon(Icons.collections_bookmark_outlined, size: 54), SizedBox(height: 12), Text('Suas listas e coleções')]));
 }
 
 class ProfileScreen extends StatelessWidget {
