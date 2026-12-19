@@ -5,15 +5,28 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/media_item.dart';
+import '../repositories/media_repository.dart';
+import '../services/api_credentials_store.dart';
+import '../services/media_api_client.dart';
 
 class AppState extends ChangeNotifier {
-  AppState() {
+  AppState({MediaRepository? mediaRepository, ApiCredentialsStore? credentialsStore})
+      : _mediaRepository = mediaRepository,
+        _credentialsStore = credentialsStore ?? SecureApiCredentialsStore() {
     ready = _load();
   }
 
   static const _itemsKey = 'cinetrack.media_items.v1';
   static const _themeKey = 'cinetrack.theme_mode.v1';
   static const _listsKey = 'cinetrack.user_lists.v1';
+  static const _tmdbKey = 'cinetrack.api.tmdb';
+  static const _traktKey = 'cinetrack.api.trakt';
+
+  MediaRepository? _mediaRepository;
+  final ApiCredentialsStore _credentialsStore;
+  List<MediaItem> searchResults = const [];
+  bool isSearching = false;
+  String? searchError;
 
   late final Future<void> ready;
   ThemeMode themeMode = ThemeMode.dark;
@@ -88,6 +101,62 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     });
     return _writeQueue;
+  }
+
+  Future<void> saveApiCredentials({required String tmdbKey, required String traktClientId}) async {
+    final tmdb = tmdbKey.trim();
+    final trakt = traktClientId.trim();
+    if (tmdb.isEmpty) {
+      await _credentialsStore.delete(_tmdbKey);
+    } else {
+      await _credentialsStore.write(_tmdbKey, tmdb);
+    }
+    if (trakt.isEmpty) {
+      await _credentialsStore.delete(_traktKey);
+    } else {
+      await _credentialsStore.write(_traktKey, trakt);
+    }
+    _mediaRepository = null;
+    notifyListeners();
+  }
+
+  Future<void> searchMedia(String query, {String type = 'multi'}) async {
+    final term = query.trim();
+    if (term.isEmpty) {
+      searchResults = const [];
+      searchError = null;
+      notifyListeners();
+      return;
+    }
+    isSearching = true;
+    searchError = null;
+    notifyListeners();
+    try {
+      var repository = _mediaRepository;
+      if (repository == null) {
+        final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
+        final trakt = await _credentialsStore.read(_traktKey) ?? '';
+        repository = MediaRepository(
+          client: MediaApiClient(),
+          tmdbKey: tmdb,
+          traktClientId: trakt,
+        );
+        _mediaRepository = repository;
+      }
+      final response = await repository.search(term, type: type);
+      searchResults = response == null
+          ? const []
+          : repository.normalizeResults(response, requestedType: type);
+      if (searchResults.isEmpty) {
+        searchError = 'Nenhum resultado encontrado. Confira a conexão ou configure uma chave TMDB/Trakt.';
+      }
+    } catch (_) {
+      searchResults = const [];
+      searchError = 'Não foi possível pesquisar agora. Verifique sua conexão e tente novamente.';
+    } finally {
+      isSearching = false;
+      notifyListeners();
+    }
   }
 
   Future<void> toggleTheme() async {
