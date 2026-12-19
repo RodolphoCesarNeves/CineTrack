@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cinetrack/providers/app_state.dart';
 import 'package:cinetrack/services/api_credentials_store.dart';
+import 'support/memory_app_data_store.dart';
 
 class _MemoryCredentials implements ApiCredentialsStore {
   final values = <String, String>{};
@@ -22,7 +23,7 @@ class _MemoryCredentials implements ApiCredentialsStore {
 void main() {
   test('API credentials are stored through the secure-store abstraction', () async {
     final store = _MemoryCredentials();
-    final state = AppState(credentialsStore: store);
+    final state = AppState(credentialsStore: store, dataStore: MemoryAppDataStore());
     await state.ready;
 
     await state.saveApiCredentials(

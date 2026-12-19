@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cinetrack/models/media_item.dart';
 import 'package:cinetrack/providers/app_state.dart';
+import 'support/memory_app_data_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,8 +33,10 @@ void main() {
   });
 
   test('library and theme survive AppState recreation', () async {
-    final first = AppState();
+    final store = MemoryAppDataStore();
+    final first = AppState(dataStore: store);
     await first.ready;
+    await first.addMedia(const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie));
     await first.toggleTheme();
     await first.toggleMovieWatched('tmdb:2001');
     await first.addMedia(const MediaItem(
@@ -43,7 +46,7 @@ void main() {
       year: 2026,
     ));
 
-    final second = AppState();
+    final second = AppState(dataStore: store);
     await second.ready;
 
     expect(second.themeMode, ThemeMode.light);
@@ -53,11 +56,13 @@ void main() {
   });
 
   test('removing an item is persisted', () async {
-    final first = AppState();
+    final store = MemoryAppDataStore();
+    final first = AppState(dataStore: store);
+    await first.addMedia(const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie));
     await first.ready;
     await first.removeMedia('tmdb:2001');
 
-    final second = AppState();
+    final second = AppState(dataStore: store);
     await second.ready;
     expect(second.items.any((item) => item.id == 'tmdb:2001'), isFalse);
   });

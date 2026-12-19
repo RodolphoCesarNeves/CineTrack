@@ -1,29 +1,28 @@
 import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/media_item.dart';
+import '../data/app_data_store.dart';
 import '../repositories/media_repository.dart';
 import '../services/api_credentials_store.dart';
 import '../services/media_api_client.dart';
 
 class AppState extends ChangeNotifier {
-  AppState({MediaRepository? mediaRepository, ApiCredentialsStore? credentialsStore})
+  AppState({MediaRepository? mediaRepository, ApiCredentialsStore? credentialsStore, AppDataStore? dataStore})
       : _mediaRepository = mediaRepository,
-        _credentialsStore = credentialsStore ?? SecureApiCredentialsStore() {
+        _credentialsStore = credentialsStore ?? SecureApiCredentialsStore(),
+        _dataStore = dataStore ?? SqliteAppDataStore() {
     ready = _load();
   }
 
-  static const _itemsKey = 'cinetrack.media_items.v1';
   static const _themeKey = 'cinetrack.theme_mode.v1';
-  static const _listsKey = 'cinetrack.user_lists.v1';
   static const _tmdbKey = 'cinetrack.api.tmdb';
   static const _traktKey = 'cinetrack.api.trakt';
 
   MediaRepository? _mediaRepository;
   final ApiCredentialsStore _credentialsStore;
+  final AppDataStore _dataStore;
   List<MediaItem> searchResults = const [];
   bool isSearching = false;
   String? searchError;
@@ -37,11 +36,7 @@ class AppState extends ChangeNotifier {
   final List<Map<String, dynamic>> _userLists = [];
   List<Map<String, dynamic>> get userLists => _userLists.map((list) => Map<String, dynamic>.unmodifiable(list)).toList(growable: false);
 
-  final List<MediaItem> _items = [
-    const MediaItem(id: 'tmdb:1001', title: 'The Last of Us', type: MediaType.series, year: 2023, totalEpisodes: 18, watchedEpisodes: 7, isFavorite: true),
-    const MediaItem(id: 'tmdb:1002', title: 'The Bear', type: MediaType.series, year: 2022, totalEpisodes: 28, watchedEpisodes: 12, isFavorite: true),
-    const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie, year: 2024, runtimeMinutes: 166),
-  ];
+  final List<MediaItem> _items = [];
 
   List<MediaItem> get items => List.unmodifiable(_items);
   List<MediaItem> get series => _items.where((e) => e.type == MediaType.series).toList();
@@ -52,33 +47,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
+      await _dataStore.initialize();
+      final restored = await _dataStore.loadItems();
+      _items..clear()..addAll(restored);
+      final restoredLists = await _dataStore.loadLists();
+      _userLists..clear()..addAll(restoredLists.map((row) {
+        final map = Map<String, dynamic>.from(row);
+        map['item_ids'] = (map['item_ids'] as List? ?? const []).whereType<String>().toList();
+        return map;
+      }).where((row) => row['id'] is String && row['name'] is String));
       final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getString(_itemsKey);
-      if (stored != null) {
-        final decoded = jsonDecode(stored);
-        if (decoded is List) {
-          final restored = decoded
-              .whereType<Map>()
-              .map((row) => MediaItem.fromJson(Map<String, dynamic>.from(row)))
-              .toList();
-          _items
-            ..clear()
-            ..addAll(restored);
-        }
-      }
-      final savedLists = prefs.getString(_listsKey);
-      if (savedLists != null) {
-        final decodedLists = jsonDecode(savedLists);
-        if (decodedLists is List) {
-          _userLists
-            ..clear()
-            ..addAll(decodedLists.whereType<Map>().map((row) {
-              final map = Map<String, dynamic>.from(row);
-              map['item_ids'] = (map['item_ids'] as List? ?? const []).whereType<String>().toList();
-              return map;
-            }).where((row) => row['id'] is String && row['name'] is String));
-        }
-      }
       final savedTheme = prefs.getString(_themeKey);
       if (savedTheme == ThemeMode.light.name) themeMode = ThemeMode.light;
       if (savedTheme == ThemeMode.dark.name) themeMode = ThemeMode.dark;
@@ -91,11 +69,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _persist() {
-    final snapshot = jsonEncode(_items.map((item) => item.toJson()).toList());
     _writeQueue = _writeQueue.then((_) async {
-      final prefs = await SharedPreferences.getInstance();
-      final ok = await prefs.setString(_itemsKey, snapshot);
-      if (!ok) throw StateError('O armazenamento local recusou a gravação.');
+      await _dataStore.saveItems(List<MediaItem>.from(_items));
     }).catchError((Object error) {
       persistenceError = 'Falha ao salvar alterações: $error';
       notifyListeners();
@@ -285,9 +260,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _persistLists() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final ok = await prefs.setString(_listsKey, jsonEncode(_userLists));
-      if (!ok) throw StateError('O armazenamento local recusou a gravação das listas.');
+      await _dataStore.saveLists(_userLists.map((row) => Map<String, dynamic>.from(row)).toList());
     } catch (error) {
       persistenceError = 'Falha ao salvar listas: $error';
       notifyListeners();
