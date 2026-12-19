@@ -68,10 +68,10 @@ Direção das dependências: UI -> contratos/domínio <- implementações em dat
 
 ### Acompanhar séries
 1. Séries adicionadas aparecem em Assistir.
-2. Detalhes carregam temporadas/episódios e progresso.
-3. Marcar episódio atualiza o registro, recalcula progresso e estatísticas e grava updated_at UTC.
-4. Marcar temporada/série executa operação em transação.
-5. Agenda usa datas conhecidas; nunca inventar data de exibição.
+2. Ao expandir uma série, o app carrega temporadas e episódios do TMDB quando a chave estiver configurada.
+3. É possível marcar/desmarcar cada episódio ou uma temporada inteira; o progresso agregado é recalculado e salvo no JSON local do item.
+4. Os episódios e seus estados são serializados junto ao título para preservar os dados na persistência atual.
+5. A migração SQLite e o uso de transações de banco continuam pendentes; agenda de exibição também permanece pendente.
 
 ### Filmes
 Marcar como assistido/favorito/pendente. Somar duração uma única vez quando assistido, evitando duplicidade ao alternar estado.
@@ -186,7 +186,7 @@ O workflow Android deve configurar Java/Flutter, instalar dependências, validar
 - [x] Repositório de catálogo TMDB e fallback Trakt/TVMaze com normalização e testes.
 - [x] Configuração de chaves TMDB/Trakt em armazenamento seguro Android.
 - [x] Busca no Explorar com normalização TMDB/Trakt/TVMaze, estados de carregamento/erro/vazio e detalhes básicos do título.
-- [ ] Temporadas e episódios individuais com progresso por episódio.
+- [x] Temporadas e episódios individuais com progresso por episódio (TMDB), marcação individual e por temporada com persistência local.
 - [ ] Filmes, avaliações, reações e listas.
 - [ ] Estatísticas.
 - [ ] Backup JSON e merge bidirecional.
