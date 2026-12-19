@@ -18,13 +18,12 @@ jobs:
         with:
           channel: stable
           cache: true
-      # The initial repository did not contain the Android platform scaffold.
       - name: Generate Android project files when missing
         run: |
           if [ ! -d android ]; then
             flutter create --platforms=android --org com.rodolphocesar.cinetrack .
           fi
-          # Set API 36 for the app module and every Android plugin module.
+          # The app and Android plugin projects must all compile against API 36.
           if [ -f android/app/build.gradle.kts ]; then
             sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
           elif [ -f android/app/build.gradle ]; then
@@ -33,26 +32,36 @@ jobs:
             echo "Android app Gradle build file not found" >&2
             exit 1
           fi
+          # Configure plugin Android extensions as soon as each plugin applies
+          # the Android library plugin; avoid nested afterEvaluate callbacks.
           if [ -f android/build.gradle.kts ]; then
             cat >> android/build.gradle.kts <<'GRADLE'
-          
-          // Keep Android library plugins aligned with the app compile SDK.
+
           subprojects {
-              afterEvaluate {
-                  (extensions.findByName("android") as? com.android.build.gradle.BaseExtension)
-                      ?.compileSdkVersion(36)
+              plugins.withId("com.android.library") {
+                  extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+                      compileSdk = 36
+                  }
+              }
+              plugins.withId("com.android.application") {
+                  extensions.configure<com.android.build.gradle.AppExtension>("android") {
+                      compileSdkVersion(36)
+                  }
               }
           }
           GRADLE
           elif [ -f android/build.gradle ]; then
             cat >> android/build.gradle <<'GRADLE'
-          
-          // Keep Android library plugins aligned with the app compile SDK.
+
           subprojects {
-              afterEvaluate {
-                  def androidExtension = extensions.findByName("android")
-                  if (androidExtension != null) {
-                      androidExtension.compileSdkVersion 36
+              plugins.withId("com.android.library") {
+                  extensions.configure(com.android.build.gradle.LibraryExtension) {
+                      compileSdk = 36
+                  }
+              }
+              plugins.withId("com.android.application") {
+                  extensions.configure(com.android.build.gradle.AppExtension) {
+                      compileSdkVersion 36
                   }
               }
           }
