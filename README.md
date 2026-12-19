@@ -99,9 +99,9 @@ Chaves configuráveis em Configurações e armazenadas em flutter_secure_storage
 - YouTube Data API: https://developers.google.com/youtube/v3
 
 ## Persistência local
-Entidades/tabelas previstas: media_items; seasons; episodes; watch_progress; ratings; user_lists; user_list_items; settings (sem segredos); provider_cache com validade.
+A biblioteca e as listas pessoais são persistidas em SQLite (`cinetrack.db`) nas tabelas `media_items`, `user_lists` e `metadata`. Temporadas e episódios ficam serializados no registro do título para manter a migração retrocompatível. A primeira abertura migra os dados legados de SharedPreferences para SQLite em transação; as chaves antigas só são removidas após o commit. Tema continua em SharedPreferences e segredos permanecem no armazenamento seguro.
 
-Registros alteráveis possuem updated_at UTC. Alterações em lote devem ser transacionais. Migrações devem preservar dados existentes.
+Ainda pendentes: tabelas normalizadas `seasons`, `episodes`, `watch_progress`, `ratings`, `user_list_items`, `settings` (sem segredos) e cache de provedores.
 
 ## Backup JSON e sincronização
 Estrutura ilustrativa:
@@ -181,7 +181,7 @@ O workflow Android deve configurar Java/Flutter, instalar dependências, validar
 ## Roadmap
 - [x] Requisitos e arquitetura de referência documentados.
 - [x] Fundação Flutter compilável e CI verde.
-- [ ] SQLite e migrações.
+- [x] Migração inicial de biblioteca e listas de SharedPreferences para SQLite transacional, mantendo episódios serializados por título.
 - [ ] Navegação e telas principais.
 - [x] Repositório de catálogo TMDB e fallback Trakt/TVMaze com normalização e testes.
 - [x] Configuração de chaves TMDB/Trakt em armazenamento seguro Android.
