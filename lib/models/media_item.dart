@@ -76,6 +76,7 @@ class MediaItem {
     bool? isFavorite,
     bool? isWatched,
     List<Season>? seasons,
+    DateTime? createdAt,
     DateTime? updatedAt,
   }) => MediaItem(
     id: id, title: title, type: type,
@@ -88,7 +89,7 @@ class MediaItem {
     isFavorite: isFavorite ?? this.isFavorite,
     isWatched: isWatched ?? this.isWatched,
     seasons: seasons ?? this.seasons,
-    createdAt: createdAt,
+    createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
 }
