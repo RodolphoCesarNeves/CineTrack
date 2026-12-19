@@ -13,8 +13,13 @@ class MediaApiClient {
     try {
       final response = await _dio.get<dynamic>(url, queryParameters: query, options: Options(headers: headers));
       final status = response.statusCode;
-      if (status != null && status >= 200 && status < 300 && response.data is Map) {
+      if (status == null || status < 200 || status >= 300) return null;
+      if (response.data is Map) {
         return Map<String, dynamic>.from(response.data as Map);
+      }
+      // TVMaze and Trakt may return a top-level JSON array.
+      if (response.data is List) {
+        return {'results': List<dynamic>.from(response.data as List)};
       }
       return null;
     } on DioException {
