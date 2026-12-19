@@ -35,8 +35,8 @@ void main() {
   test('library and theme survive AppState recreation', () async {
     final store = MemoryAppDataStore();
     final first = AppState(dataStore: store);
-    await first.addMedia(const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie));
     await first.ready;
+    await first.addMedia(const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie));
     await first.toggleTheme();
     await first.toggleMovieWatched('tmdb:2001');
     await first.addMedia(const MediaItem(
