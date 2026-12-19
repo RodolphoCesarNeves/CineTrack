@@ -85,9 +85,90 @@ class DiscoverScreen extends StatelessWidget {
 
 class ListsScreen extends StatelessWidget {
   const ListsScreen({super.key});
+
+  Future<void> _createList(BuildContext context, AppState state) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Criar lista'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 50,
+          decoration: const InputDecoration(labelText: 'Nome da lista'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Criar')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || !context.mounted) return;
+    try {
+      await state.createList(name);
+    } on ArgumentError catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message.toString())));
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => const Center(child: Column(mainAxisSize: MainAxisSize.min,
-    children: [Icon(Icons.collections_bookmark_outlined, size: 54), SizedBox(height: 12), Text('Suas listas e coleções')]));
+  Widget build(BuildContext context) => Consumer<AppState>(
+    builder: (context, state, _) => ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            const Expanded(child: _SectionTitle('Minhas listas')),
+            FilledButton.icon(
+              onPressed: () => _createList(context, state),
+              icon: const Icon(Icons.add),
+              label: const Text('Nova lista'),
+            ),
+          ],
+        ),
+        if (state.userLists.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 36),
+            child: Column(
+              children: [
+                Icon(Icons.collections_bookmark_outlined, size: 54),
+                SizedBox(height: 12),
+                Text('Crie listas para organizar filmes e séries.'),
+              ],
+            ),
+          )
+        else
+          ...state.userLists.map((list) {
+            final listId = list['id'] as String;
+            final selected = state.itemsInList(listId).map((item) => item.id).toSet();
+            return Card(
+              child: ExpansionTile(
+                key: ValueKey(listId),
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(list['name'] as String),
+                subtitle: Text('${selected.length} títulos'),
+                trailing: IconButton(
+                  tooltip: 'Excluir lista',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => state.deleteList(listId),
+                ),
+                children: state.items.map((item) => CheckboxListTile(
+                  dense: true,
+                  value: selected.contains(item.id),
+                  title: Text(item.title),
+                  subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                  onChanged: (_) => state.toggleItemInList(listId, item.id),
+                )).toList(),
+              ),
+            );
+          }),
+      ],
+    ),
+  );
 }
 
 class ProfileScreen extends StatelessWidget {
