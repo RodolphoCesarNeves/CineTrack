@@ -106,8 +106,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> removeMedia(String id) async {
-    final removed = _items.removeWhere((item) => item.id == id);
-    if (removed > 0) {
+    final exists = _items.any((item) => item.id == id);
+    if (exists) {
+      _items.removeWhere((item) => item.id == id);
       notifyListeners();
       await _persist();
     }
