@@ -17,6 +17,8 @@ class MediaItem {
     this.isFavorite = false,
     this.isWatched = false,
     this.seasons = const [],
+    this.createdAt,
+    this.updatedAt,
   });
 
   final String id, title, overview;
@@ -26,6 +28,7 @@ class MediaItem {
   final int totalEpisodes, watchedEpisodes;
   final bool isFavorite, isWatched;
   final List<Season> seasons;
+  final DateTime? createdAt, updatedAt;
 
   int get computedTotalEpisodes => seasons.fold(0, (sum, season) => sum + season.episodes.length);
   int get computedWatchedEpisodes => seasons.fold(0, (sum, season) => sum + season.watchedCount);
@@ -41,6 +44,8 @@ class MediaItem {
     'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
     'is_watched': isWatched,
     'seasons': seasons.map((season) => season.toJson()).toList(),
+    if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+    if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
   };
 
   factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
@@ -56,7 +61,10 @@ class MediaItem {
     watchedEpisodes: (json['watched_episodes'] as num?)?.toInt() ?? 0,
     isFavorite: json['is_favorite'] as bool? ?? false,
     isWatched: json['is_watched'] as bool? ?? false,
-    seasons: (json['seasons'] as List? ?? const []).whereType<Map>().map((row) => Season.fromJson(Map<String, dynamic>.from(row))).toList(),
+    seasons: (json['seasons'] as List? ?? const []).whereType<Map>()
+        .map((row) => Season.fromJson(Map<String, dynamic>.from(row))).toList(),
+    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
   );
 
   MediaItem copyWith({
@@ -68,6 +76,7 @@ class MediaItem {
     bool? isFavorite,
     bool? isWatched,
     List<Season>? seasons,
+    DateTime? updatedAt,
   }) => MediaItem(
     id: id, title: title, type: type,
     overview: overview ?? this.overview,
@@ -79,5 +88,7 @@ class MediaItem {
     isFavorite: isFavorite ?? this.isFavorite,
     isWatched: isWatched ?? this.isWatched,
     seasons: seasons ?? this.seasons,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
   );
 }
