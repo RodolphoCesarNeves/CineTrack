@@ -1,0 +1,195 @@
+# CineTrack
+
+Aplicativo Android em Flutter para acompanhar séries e filmes, organizar listas, registrar episódios assistidos, avaliar conteúdos e acompanhar estatísticas pessoais.
+
+> Estado: fundação inicial. Este documento descreve arquitetura-alvo e fluxos. Uma funcionalidade só deve ser considerada concluída quando implementada e validada por testes e execução Android.
+
+## Objetivos
+- Experiência mobile moderna para séries e filmes.
+- Português do Brasil por padrão; fallback de metadados para inglês.
+- Tema escuro padrão e tema claro opcional.
+- Persistência offline dos dados pessoais.
+- Catálogo remoto com fallback.
+- Backup JSON e merge bidirecional.
+- APK Android reproduzível por CI.
+
+## Stack
+| Camada | Tecnologia |
+|---|---|
+| UI | Flutter / Material 3 |
+| Linguagem | Dart |
+| Estado | Provider |
+| Persistência | SQLite / sqflite |
+| Preferências | shared_preferences |
+| Segredos | flutter_secure_storage |
+| HTTP | Dio |
+| Imagens | cached_network_image |
+| Arquivos | file_picker / share_plus e canal nativo SAF |
+| Testes | flutter_test |
+| CI | GitHub Actions |
+
+## Arquitetura em camadas
+```text
+lib/
+  main.dart
+  app/                 # composição, tema, navegação e localização
+  core/                # configuração, erros, rede e utilitários
+  domain/
+    entities/          # MediaItem, Season, Episode, Rating, UserList
+    repositories/      # contratos independentes de implementação
+    services/          # regras de progresso, merge e estatísticas
+  data/
+    local/             # SQLite, DAOs e migrações
+    remote/            # clientes TMDB, Trakt, TVMaze e YouTube
+    repositories/      # implementação dos contratos
+    backup/            # JSON, validação e sincronização
+  features/            # discover, watch, movies, lists, profile, settings
+  shared/              # componentes reutilizáveis
+test/
+```
+
+Direção das dependências: UI -> contratos/domínio <- implementações em data. O domínio não depende de Flutter, SQLite ou APIs externas. As telas não fazem chamadas HTTP diretamente.
+
+## Navegação
+1. Assistir: séries em andamento, próximo episódio, não iniciadas e agenda.
+2. Filmes: favoritos, para assistir, assistidos e lançamentos.
+3. Explorar: busca, tendências, lançamentos e recomendações.
+4. Listas: coleções pessoais.
+5. Perfil: estatísticas, favoritos, configurações e backup.
+
+## Fluxos de uso
+### Descobrir e adicionar
+1. Busca em todos os tipos, séries ou filmes.
+2. TMDB consultado primeiro.
+3. Em falha, timeout ou ausência de resultados, tentar Trakt e depois TVMaze (principalmente séries).
+4. YouTube complementa trailers e vídeos; não substitui o catálogo.
+5. Normalizar respostas para modelos internos, armazenar cache e persistir o item ao adicionar.
+6. Imagem ausente usa placeholder local com título e tipo.
+
+### Acompanhar séries
+1. Séries adicionadas aparecem em Assistir.
+2. Detalhes carregam temporadas/episódios e progresso.
+3. Marcar episódio atualiza o registro, recalcula progresso e estatísticas e grava updated_at UTC.
+4. Marcar temporada/série executa operação em transação.
+5. Agenda usa datas conhecidas; nunca inventar data de exibição.
+
+### Filmes
+Marcar como assistido/favorito/pendente. Somar duração uma única vez quando assistido, evitando duplicidade ao alternar estado.
+
+### Avaliações e listas
+Guardar estrelas (1–5), reação e nota pessoal localmente. Listas permitem criar, renomear, ordenar e excluir coleções. Remover um item de uma lista não apaga o título da biblioteca.
+
+### Estatísticas
+Derivar total de episódios, filmes e duração a partir dos registros assistidos. Durações desconhecidas devem ser identificadas como indisponíveis, não silenciosamente tratadas como zero.
+
+## APIs e fallback
+Ordem definida:
+1. TMDB: principal catálogo, imagens, temporadas, episódios e provedores.
+2. Trakt: fallback de metadados e calendário.
+3. TVMaze: fallback especialmente para séries e episódios.
+4. YouTube Data API v3: complemento para trailers e thumbnails.
+
+Regras: timeout curto e configurável; fallback para falha HTTP/rede, timeout ou resposta vazia; erros de autenticação/configuração não devem vazar segredos; normalizar respostas para entidades internas; cache local e suporte offline; respeitar limites, termos e atribuições; idioma pt-BR com fallback en-US.
+
+Chaves configuráveis em Configurações e armazenadas em flutter_secure_storage. Nunca comitar chaves, incluí-las no backup ou registrá-las em logs.
+
+- TMDB: https://developer.themoviedb.org/
+- Trakt: https://trakt.docs.apiary.io/
+- TVMaze: https://www.tvmaze.com/api
+- YouTube Data API: https://developers.google.com/youtube/v3
+
+## Persistência local
+Entidades/tabelas previstas: media_items; seasons; episodes; watch_progress; ratings; user_lists; user_list_items; settings (sem segredos); provider_cache com validade.
+
+Registros alteráveis possuem updated_at UTC. Alterações em lote devem ser transacionais. Migrações devem preservar dados existentes.
+
+## Backup JSON e sincronização
+Estrutura ilustrativa:
+```json
+{
+  "schema_version": 1,
+  "last_updated_at": "2026-12-19T12:00:00.000Z",
+  "media_items": [],
+  "watch_progress": [],
+  "ratings": [],
+  "user_lists": [],
+  "user_list_items": [],
+  "preferences": {}
+}
+```
+
+Exportação: produzir snapshot consistente, serializar todos os dados pessoais e preferências não secretas e abrir seletor/compartilhamento para salvar localmente ou no Drive.
+
+Importação:
+1. Selecionar JSON.
+2. Validar tamanho, schema e conteúdo antes de aplicar.
+3. Importar em transação, com rollback em erro.
+4. Após sucesso, persistir referência/URI do documento e permissão SAF quando suportada.
+5. Alterar referência vinculada somente quando o usuário importar explicitamente documento diferente.
+
+Sincronização:
+- Verificar acessibilidade do documento vinculado.
+- Se estiver indisponível/permissão perdida, limpar só a referência inválida e orientar nova importação.
+- Comparar cada registro por chave estável e updated_at.
+- Versão mais recente vence; empate tem regra determinística.
+- Representar exclusões com tombstones/deleted_at.
+- Aplicar merge local em transação e gravar resultado mesclado no documento.
+- Exibir contagem de itens atualizados localmente e no arquivo.
+- Ser idempotente: sincronizar sem mudanças não gera duplicatas.
+
+No Android, acesso durável requer Storage Access Framework e takePersistableUriPermission via implementação nativa quando o provedor oferecer suporte. Documentos em nuvem podem não permitir escrita durável; nesses casos, informar claramente e solicitar nova seleção/exportação.
+
+## Design system
+- Escuro: fundo #0A0A0A, cards #161616.
+- Destaque: amarelo #F5C518.
+- Concluído: verde #4CAF50.
+- Tema claro alternativo.
+- Estados de carregamento, erro e vazio; acessibilidade e alvos de toque adequados.
+- Ícone: balde de pipoca e rolo de filme, sem texto.
+
+## Segurança
+- Sem chaves em código, README, logs ou backups.
+- HTTPS para APIs.
+- Validar JSON importado e limitar tamanho.
+- Permissões Android mínimas.
+- Permitir apagar dados e desvincular backup com confirmação.
+
+## Desenvolvimento
+Requisitos: Flutter stable, Android SDK/toolchain e JDK compatível com Android Gradle Plugin.
+```bash
+flutter doctor -v
+flutter pub get
+dart format .
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+APK esperado: build/app/outputs/flutter-apk/app-release.apk.
+
+## CI
+O workflow Android deve configurar Java/Flutter, instalar dependências, validar formatação, executar análise e testes, e gerar APK apenas após validações. O artefato deve ser publicado no GitHub Actions. Não criar release de distribuição sem validar assinatura/versionamento.
+
+## Estratégia de testes
+- Unitários: progresso, merge, tombstones, estatísticas e normalização.
+- Repositório: fallback, timeout e erros HTTP simulados.
+- Banco: CRUD, transações e migrações.
+- Backup: round-trip, JSON inválido, conflito, empate, idempotência e URI inacessível.
+- Widget: navegação, tema e estados de tela.
+- Android real: SAF, importação e escrita no documento local/Drive.
+
+## Roadmap
+- [x] Requisitos e arquitetura de referência documentados.
+- [ ] Fundação Flutter compilável e CI verde.
+- [ ] SQLite e migrações.
+- [ ] Navegação e telas principais.
+- [ ] Catálogo TMDB e fallback Trakt/TVMaze.
+- [ ] Busca, detalhes, temporadas e episódios.
+- [ ] Filmes, avaliações, reações e listas.
+- [ ] Estatísticas.
+- [ ] Backup JSON e merge bidirecional.
+- [ ] Integração SAF testada em Android real.
+- [ ] Polimento e APK release validado.
+
+## Licenças e atribuições
+CineTrack é independente. Marcas, dados, imagens e APIs de terceiros permanecem sujeitos aos termos e políticas de seus respectivos provedores.
