@@ -132,6 +132,22 @@ class BackupService {
       summary['${collection}_local_newer'] = merged['local_newer'] as int;
       summary['${collection}_remote_newer'] = merged['remote_newer'] as int;
     }
+    final tombstones = (result['tombstones'] as List).cast<Map<String, dynamic>>();
+    for (final collection in recordCollections.where((name) => name != 'tombstones')) {
+      final records = (result[collection] as List).cast<Map<String, dynamic>>();
+      result[collection] = records.where((record) {
+        final deletion = tombstones.where((tombstone) =>
+          tombstone['id'].toString() == record['id'].toString() &&
+          (tombstone['collection'] == null || tombstone['collection'] == collection) &&
+          BackupMerge.isDeleted(tombstone)).fold<DateTime?>(null, (latest, tombstone) {
+            final deleted = DateTime.parse(tombstone['updated_at'] as String);
+            return latest == null || deleted.isAfter(latest) ? deleted : latest;
+          });
+        if (deletion == null) return true;
+        final updated = DateTime.parse(record['updated_at'] as String);
+        return updated.isAfter(deletion);
+      }).toList(growable: false);
+    }
     result['_merge_summary'] = summary;
     return result;
   }
