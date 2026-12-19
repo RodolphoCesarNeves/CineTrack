@@ -1,3 +1,5 @@
+import 'season_episode.dart';
+
 enum MediaType { series, movie }
 
 class MediaItem {
@@ -14,6 +16,7 @@ class MediaItem {
     this.watchedEpisodes = 0,
     this.isFavorite = false,
     this.isWatched = false,
+    this.seasons = const [],
   });
 
   final String id, title, overview;
@@ -22,6 +25,10 @@ class MediaItem {
   final int? year, runtimeMinutes;
   final int totalEpisodes, watchedEpisodes;
   final bool isFavorite, isWatched;
+  final List<Season> seasons;
+
+  int get computedTotalEpisodes => seasons.fold(0, (sum, season) => sum + season.episodes.length);
+  int get computedWatchedEpisodes => seasons.fold(0, (sum, season) => sum + season.watchedCount);
 
   double get progress => totalEpisodes == 0
       ? (isWatched ? 1 : 0)
@@ -33,6 +40,7 @@ class MediaItem {
     'runtime_minutes': runtimeMinutes, 'total_episodes': totalEpisodes,
     'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
     'is_watched': isWatched,
+    'seasons': seasons.map((season) => season.toJson()).toList(),
   };
 
   factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
@@ -48,6 +56,7 @@ class MediaItem {
     watchedEpisodes: (json['watched_episodes'] as num?)?.toInt() ?? 0,
     isFavorite: json['is_favorite'] as bool? ?? false,
     isWatched: json['is_watched'] as bool? ?? false,
+    seasons: (json['seasons'] as List? ?? const []).whereType<Map>().map((row) => Season.fromJson(Map<String, dynamic>.from(row))).toList(),
   );
 
   MediaItem copyWith({
@@ -57,6 +66,7 @@ class MediaItem {
     int? watchedEpisodes,
     bool? isFavorite,
     bool? isWatched,
+    List<Season>? seasons,
   }) => MediaItem(
     id: id, title: title, type: type,
     overview: overview ?? this.overview,
@@ -67,5 +77,6 @@ class MediaItem {
     watchedEpisodes: watchedEpisodes ?? this.watchedEpisodes,
     isFavorite: isFavorite ?? this.isFavorite,
     isWatched: isWatched ?? this.isWatched,
+    seasons: seasons ?? this.seasons,
   );
 }
