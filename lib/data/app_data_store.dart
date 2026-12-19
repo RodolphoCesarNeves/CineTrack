@@ -15,10 +15,12 @@ abstract class AppDataStore {
 }
 
 class SqliteAppDataStore implements AppDataStore {
-  SqliteAppDataStore({DatabaseFactory? databaseFactory})
-      : _databaseFactory = databaseFactory ?? databaseFactoryDefault;
+  SqliteAppDataStore({DatabaseFactory? databaseFactory, String? databasePath})
+      : _databaseFactory = databaseFactory ?? databaseFactoryDefault,
+        _databasePath = databasePath;
 
   final DatabaseFactory _databaseFactory;
+  final String? _databasePath;
   Database? _database;
   static const databaseName = 'cinetrack.db';
   static const databaseVersion = 1;
@@ -28,9 +30,9 @@ class SqliteAppDataStore implements AppDataStore {
   Future<Database> get _db async {
     final existing = _database;
     if (existing != null) return existing;
-    final root = await getDatabasesPath();
+    final root = _databasePath ?? path.join(await getDatabasesPath(), databaseName);
     final db = await _databaseFactory.openDatabase(
-      path.join(root, databaseName),
+      root,
       options: OpenDatabaseOptions(
         version: databaseVersion,
         onCreate: (database, version) async {
