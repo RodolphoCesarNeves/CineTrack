@@ -7,7 +7,6 @@ import 'sections.dart';
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
   static const _pages = [WatchScreen(), MoviesScreen(), DiscoverScreen(), ListsScreen(), ProfileScreen()];
-
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) => Scaffold(
     body: SafeArea(child: _pages[state.selectedTab]),
@@ -40,7 +39,10 @@ class MediaTile extends StatelessWidget {
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
     subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(subtitle),
-      if (progress != null) ...[const SizedBox(height: 8), LinearProgressIndicator(value: progress, color: AppTheme.yellow, backgroundColor: Colors.white12)],
+      if (progress != null) ...[
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: progress, color: AppTheme.yellow, backgroundColor: Colors.white12),
+      ],
     ]),
     trailing: trailing ?? const Icon(Icons.chevron_right),
   ));
