@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
+import '../models/media_item.dart';
 import '../providers/app_state.dart';
 import 'home_shell.dart';
 
@@ -17,11 +18,18 @@ class WatchScreen extends StatelessWidget {
         title: item.title,
         subtitle: '${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos',
         progress: item.progress,
-        trailing: IconButton(
-          tooltip: 'Marcar próximo episódio como assistido',
-          onPressed: item.watchedEpisodes >= item.totalEpisodes ? null : () => state.markNextEpisode(item.id),
-          icon: const Icon(Icons.check_circle_outline, color: AppTheme.green),
-        ),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            tooltip: item.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+            onPressed: () => state.toggleFavorite(item.id),
+            icon: Icon(item.isFavorite ? Icons.favorite : Icons.favorite_border, color: item.isFavorite ? Colors.pinkAccent : null),
+          ),
+          IconButton(
+            tooltip: 'Marcar próximo episódio como assistido',
+            onPressed: item.watchedEpisodes >= item.totalEpisodes ? null : () => state.markNextEpisode(item.id),
+            icon: const Icon(Icons.check_circle_outline, color: AppTheme.green),
+          ),
+        ]),
       )),
       const SizedBox(height: 16),
       const _SectionTitle('Não iniciadas'),
@@ -43,12 +51,19 @@ class MoviesScreen extends StatelessWidget {
       ...state.movies.map((item) => MediaTile(
         title: item.title,
         subtitle: '${item.year ?? 'Ano desconhecido'} • ${item.runtimeMinutes ?? 'Duração indisponível'} min',
-        trailing: IconButton(
-          tooltip: item.isWatched ? 'Desmarcar como assistido' : 'Marcar como assistido',
-          onPressed: () => state.toggleMovieWatched(item.id),
-          icon: Icon(item.isWatched ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: item.isWatched ? AppTheme.green : null),
-        ),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            tooltip: item.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+            onPressed: () => state.toggleFavorite(item.id),
+            icon: Icon(item.isFavorite ? Icons.favorite : Icons.favorite_border, color: item.isFavorite ? Colors.pinkAccent : null),
+          ),
+          IconButton(
+            tooltip: item.isWatched ? 'Desmarcar como assistido' : 'Marcar como assistido',
+            onPressed: () => state.toggleMovieWatched(item.id),
+            icon: Icon(item.isWatched ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: item.isWatched ? AppTheme.green : null),
+          ),
+        ]),
       )),
     ],
   ));
@@ -89,6 +104,20 @@ class ProfileScreen extends StatelessWidget {
         Text('${state.watchedMovies} filmes assistidos'),
         Text('${state.favorites.length} títulos favoritos'),
       ]))),
+      const SizedBox(height: 16),
+      const _SectionTitle('Favoritos'),
+      if (state.favorites.isEmpty)
+        const Text('Você ainda não adicionou títulos aos favoritos.')
+      else
+        ...state.favorites.map((item) => MediaTile(
+          title: item.title,
+          subtitle: item.type == MediaType.series ? 'Série' : 'Filme',
+          trailing: IconButton(
+            tooltip: 'Remover dos favoritos',
+            onPressed: () => state.toggleFavorite(item.id),
+            icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+          ),
+        )),
       const SizedBox(height: 16),
       ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
         trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),

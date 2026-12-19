@@ -27,6 +27,29 @@ class MediaItem {
       ? (isWatched ? 1 : 0)
       : (watchedEpisodes / totalEpisodes).clamp(0, 1).toDouble();
 
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'type': type.name, 'overview': overview,
+    'poster_url': posterUrl, 'backdrop_url': backdropUrl, 'year': year,
+    'runtime_minutes': runtimeMinutes, 'total_episodes': totalEpisodes,
+    'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
+    'is_watched': isWatched,
+  };
+
+  factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    type: MediaType.values.firstWhere((value) => value.name == json['type']),
+    overview: json['overview'] as String? ?? '',
+    posterUrl: json['poster_url'] as String?,
+    backdropUrl: json['backdrop_url'] as String?,
+    year: json['year'] as int?,
+    runtimeMinutes: json['runtime_minutes'] as int?,
+    totalEpisodes: (json['total_episodes'] as num?)?.toInt() ?? 0,
+    watchedEpisodes: (json['watched_episodes'] as num?)?.toInt() ?? 0,
+    isFavorite: json['is_favorite'] as bool? ?? false,
+    isWatched: json['is_watched'] as bool? ?? false,
+  );
+
   MediaItem copyWith({
     String? overview,
     String? posterUrl,
