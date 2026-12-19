@@ -180,11 +180,13 @@ O workflow Android deve configurar Java/Flutter, instalar dependências, validar
 
 ## Roadmap
 - [x] Requisitos e arquitetura de referência documentados.
-- [ ] Fundação Flutter compilável e CI verde.
+- [x] Fundação Flutter compilável e CI verde.
 - [ ] SQLite e migrações.
 - [ ] Navegação e telas principais.
-- [ ] Catálogo TMDB e fallback Trakt/TVMaze.
-- [ ] Busca, detalhes, temporadas e episódios.
+- [x] Repositório de catálogo TMDB e fallback Trakt/TVMaze com normalização e testes.
+- [x] Configuração de chaves TMDB/Trakt em armazenamento seguro Android.
+- [x] Busca no Explorar com normalização TMDB/Trakt/TVMaze, estados de carregamento/erro/vazio e detalhes básicos do título.
+- [ ] Temporadas e episódios individuais com progresso por episódio.
 - [ ] Filmes, avaliações, reações e listas.
 - [ ] Estatísticas.
 - [ ] Backup JSON e merge bidirecional.
