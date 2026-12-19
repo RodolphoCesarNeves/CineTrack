@@ -134,7 +134,7 @@ class AppState extends ChangeNotifier {
       final seasons = await repository.fetchSeasons(mediaId);
       final current = _items.indexWhere((item) => item.id == mediaId);
       if (current >= 0 && seasons.isNotEmpty) {
-        _items[current] = _items[current].copyWith(seasons: seasons);
+        _items[current] = _items[current].copyWith(seasons: seasons, updatedAt: DateTime.now().toUtc());
         await _persist();
       }
     } finally {
@@ -154,7 +154,7 @@ class AppState extends ChangeNotifier {
     }).toList();
     final watched = seasons.fold(0, (sum, season) => sum + season.watchedCount);
     final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
-    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watched, totalEpisodes: total);
+    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watched, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
     notifyListeners();
     await _persist();
   }
@@ -167,7 +167,7 @@ class AppState extends ChangeNotifier {
       season.copyWith(episodes: season.episodes.map((episode) => episode.copyWith(isWatched: watched)).toList())).toList();
     final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
     final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
-    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total);
+    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
     notifyListeners();
     await _persist();
   }
