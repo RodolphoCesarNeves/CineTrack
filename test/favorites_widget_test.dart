@@ -13,8 +13,9 @@ void main() {
   testWidgets('favorite action updates profile count and list', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(dataStore: MemoryAppDataStore());
-    await state.addMedia(const MediaItem(id: 'm1', title: 'Filme 1', type: MediaType.movie));
-    await state.addMedia(const MediaItem(id: 'm2', title: 'Série 1', type: MediaType.series, isFavorite: true));
+    await state.addMedia(const MediaItem(id: 'm1', title: 'Filme 1', type: MediaType.movie, isFavorite: true));
+    await state.addMedia(const MediaItem(id: 'm2', title: 'Filme 2', type: MediaType.movie, isFavorite: true));
+    await state.addMedia(const MediaItem(id: 'm3', title: 'Filme 3', type: MediaType.movie));
     await state.ready;
 
     await tester.pumpWidget(
