@@ -65,6 +65,7 @@ void main() {
     final merged = service.mergeDocuments(local: local, remote: remote);
     final tombstone = (merged['tombstones'] as List).single as Map<String, dynamic>;
     expect(BackupMerge.isDeleted(tombstone), isTrue);
+    expect(merged['media_items'], isEmpty);
     expect((service.mergeDocuments(local: merged, remote: remote)['tombstones'] as List), hasLength(1));
   });
 
