@@ -38,11 +38,7 @@ class AppState extends ChangeNotifier {
   final List<Map<String, dynamic>> _userLists = [];
   List<Map<String, dynamic>> get userLists => _userLists.map((list) => Map<String, dynamic>.unmodifiable(list)).toList(growable: false);
 
-  final List<MediaItem> _items = [
-    const MediaItem(id: 'tmdb:1001', title: 'The Last of Us', type: MediaType.series, year: 2023, totalEpisodes: 18, watchedEpisodes: 7, isFavorite: true),
-    const MediaItem(id: 'tmdb:1002', title: 'The Bear', type: MediaType.series, year: 2022, totalEpisodes: 28, watchedEpisodes: 12, isFavorite: true),
-    const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie, year: 2024, runtimeMinutes: 166),
-  ];
+  final List<MediaItem> _items = [];
 
   List<MediaItem> get items => List.unmodifiable(_items);
   List<MediaItem> get series => _items.where((e) => e.type == MediaType.series).toList();
@@ -55,7 +51,7 @@ class AppState extends ChangeNotifier {
     try {
       await _dataStore.initialize();
       final restored = await _dataStore.loadItems();
-      if (restored.isNotEmpty || _items.isEmpty) { _items..clear()..addAll(restored); }
+      _items..clear()..addAll(restored);
       final restoredLists = await _dataStore.loadLists();
       _userLists..clear()..addAll(restoredLists.map((row) {
         final map = Map<String, dynamic>.from(row);
