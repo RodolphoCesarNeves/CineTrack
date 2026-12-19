@@ -69,18 +69,125 @@ class MoviesScreen extends StatelessWidget {
   ));
 }
 
-class DiscoverScreen extends StatelessWidget {
+class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    const _SectionTitle('Explorar'),
-    TextField(decoration: InputDecoration(
-      hintText: 'Buscar séries e filmes', prefixIcon: const Icon(Icons.search), filled: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
-    const SizedBox(height: 24),
-    const _SectionTitle('Em alta'),
-    const Text('Configure uma chave TMDB para carregar tendências e recomendações.'),
-  ]);
+  State<DiscoverScreen> createState() => _DiscoverScreenState();
+}
+
+class _DiscoverScreenState extends State<DiscoverScreen> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    FocusScope.of(context).unfocus();
+    await context.read<AppState>().searchMedia(_controller.text);
+  }
+
+  void _showDetails(MediaItem item) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item.title, style: Theme.of(sheetContext).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}'),
+              const SizedBox(height: 16),
+              Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () async {
+                  await context.read<AppState>().addMedia(item);
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Título adicionado à sua biblioteca.')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Adicionar à biblioteca'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Consumer<AppState>(
+    builder: (context, state, _) => ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const _SectionTitle('Explorar'),
+        TextField(
+          controller: _controller,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _search(),
+          decoration: InputDecoration(
+            hintText: 'Buscar séries e filmes',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: 'Pesquisar',
+              onPressed: state.isSearching ? null : _search,
+              icon: const Icon(Icons.arrow_forward),
+            ),
+            filled: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+          ),
+        ),
+        const SizedBox(height: 20),
+        if (state.isSearching)
+          const Center(child: Padding(
+            padding: EdgeInsets.all(28),
+            child: CircularProgressIndicator(),
+          ))
+        else if (state.searchError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              children: [
+                const Icon(Icons.search_off, size: 42),
+                const SizedBox(height: 8),
+                Text(state.searchError!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(onPressed: _search, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
+              ],
+            ),
+          )
+        else if (state.searchResults.isNotEmpty) ...[
+          const _SectionTitle('Resultados'),
+          ...state.searchResults.map((item) => MediaTile(
+            title: item.title,
+            subtitle: '${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}',
+            onTap: () => _showDetails(item),
+            trailing: IconButton(
+              tooltip: 'Adicionar à biblioteca',
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: () => state.addMedia(item),
+            ),
+          )),
+        ] else
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Text('Pesquise um filme ou uma série para encontrar títulos no catálogo.'),
+          ),
+      ],
+    ),
+  );
 }
 
 class ListsScreen extends StatelessWidget {
@@ -202,10 +309,71 @@ class ProfileScreen extends StatelessWidget {
       const SizedBox(height: 16),
       ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
         trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),
-      const ListTile(leading: Icon(Icons.settings_outlined), title: Text('Configurações e APIs')),
+      ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Configurações e APIs'), onTap: () => _showApiSettings(context)),
       const ListTile(leading: Icon(Icons.sync), title: Text('Backup e sincronização JSON')),
     ],
   ));
+}
+
+Future<void> _showApiSettings(BuildContext context) async {
+  final tmdb = TextEditingController();
+  final trakt = TextEditingController();
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Chaves de API'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: tmdb,
+              obscureText: true,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'TMDB API key', helperText: 'Principal catálogo de filmes e séries'),
+            ),
+            TextField(
+              controller: trakt,
+              obscureText: true,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Usado como alternativa ao TMDB'),
+            ),
+            const SizedBox(height: 8),
+            const Text('As chaves são armazenadas no armazenamento seguro do Android e não entram no backup.'),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: () async {
+            try {
+              await context.read<AppState>().saveApiCredentials(
+                tmdbKey: tmdb.text,
+                traktClientId: trakt.text,
+              );
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Chaves salvas com segurança.')),
+                );
+              }
+            } catch (_) {
+              if (dialogContext.mounted) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  const SnackBar(content: Text('Não foi possível salvar as chaves.')),
+                );
+              }
+            }
+          },
+          child: const Text('Salvar'),
+        ),
+      ],
+    ),
+  );
+  tmdb.dispose();
+  trakt.dispose();
 }
 
 class _SectionTitle extends StatelessWidget {
