@@ -16,32 +16,33 @@ class MediaItem {
     this.isWatched = false,
   });
 
-  final String id;
-  final String title;
-  final String overview;
+  final String id, title, overview;
   final MediaType type;
-  final String? posterUrl;
-  final String? backdropUrl;
-  final int? year;
-  final int? runtimeMinutes;
-  final int totalEpisodes;
-  final int watchedEpisodes;
-  final bool isFavorite;
-  final bool isWatched;
+  final String? posterUrl, backdropUrl;
+  final int? year, runtimeMinutes;
+  final int totalEpisodes, watchedEpisodes;
+  final bool isFavorite, isWatched;
 
   double get progress => totalEpisodes == 0
       ? (isWatched ? 1 : 0)
       : (watchedEpisodes / totalEpisodes).clamp(0, 1).toDouble();
 
-  MediaItem copyWith({String? overview, String? posterUrl, String? backdropUrl,
-    int? watchedEpisodes, bool? isFavorite, bool? isWatched}) => MediaItem(
-      id: id, title: title, type: type,
-      overview: overview ?? this.overview,
-      posterUrl: posterUrl ?? this.posterUrl,
-      backdropUrl: backdropUrl ?? this.backdropUrl,
-      year: year, runtimeMinutes: runtimeMinutes, totalEpisodes: totalEpisodes,
-      watchedEpisodes: watchedEpisodes ?? this.watchedEpisodes,
-      isFavorite: isFavorite ?? this.isFavorite,
-      isWatched: isWatched ?? this.isWatched,
-    );
+  MediaItem copyWith({
+    String? overview,
+    String? posterUrl,
+    String? backdropUrl,
+    int? watchedEpisodes,
+    bool? isFavorite,
+    bool? isWatched,
+  }) => MediaItem(
+    id: id, title: title, type: type,
+    overview: overview ?? this.overview,
+    posterUrl: posterUrl ?? this.posterUrl,
+    backdropUrl: backdropUrl ?? this.backdropUrl,
+    year: year, runtimeMinutes: runtimeMinutes,
+    totalEpisodes: totalEpisodes,
+    watchedEpisodes: watchedEpisodes ?? this.watchedEpisodes,
+    isFavorite: isFavorite ?? this.isFavorite,
+    isWatched: isWatched ?? this.isWatched,
+  );
 }
