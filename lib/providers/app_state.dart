@@ -13,6 +13,7 @@ class AppState extends ChangeNotifier {
 
   static const _itemsKey = 'cinetrack.media_items.v1';
   static const _themeKey = 'cinetrack.theme_mode.v1';
+  static const _listsKey = 'cinetrack.user_lists.v1';
 
   late final Future<void> ready;
   ThemeMode themeMode = ThemeMode.dark;
@@ -20,6 +21,8 @@ class AppState extends ChangeNotifier {
   bool isLoading = true;
   String? persistenceError;
   Future<void> _writeQueue = Future<void>.value();
+  final List<Map<String, dynamic>> _userLists = [];
+  List<Map<String, dynamic>> get userLists => _userLists.map((list) => Map<String, dynamic>.unmodifiable(list)).toList(growable: false);
 
   final List<MediaItem> _items = [
     const MediaItem(id: 'tmdb:1001', title: 'The Last of Us', type: MediaType.series, year: 2023, totalEpisodes: 18, watchedEpisodes: 7, isFavorite: true),
@@ -48,6 +51,19 @@ class AppState extends ChangeNotifier {
           _items
             ..clear()
             ..addAll(restored);
+        }
+      }
+      final savedLists = prefs.getString(_listsKey);
+      if (savedLists != null) {
+        final decodedLists = jsonDecode(savedLists);
+        if (decodedLists is List) {
+          _userLists
+            ..clear()
+            ..addAll(decodedLists.whereType<Map>().map((row) {
+              final map = Map<String, dynamic>.from(row);
+              map['item_ids'] = (map['item_ids'] as List? ?? const []).whereType<String>().toList();
+              return map;
+            }).where((row) => row['id'] is String && row['name'] is String));
         }
       }
       final savedTheme = prefs.getString(_themeKey);
@@ -90,6 +106,66 @@ class AppState extends ChangeNotifier {
     if (value < 0 || value > 4 || value == selectedTab) return;
     selectedTab = value;
     notifyListeners();
+  }
+
+  Future<void> createList(String name) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return;
+    if (_userLists.any((list) => (list['name'] as String).toLowerCase() == cleanName.toLowerCase())) {
+      throw ArgumentError('Já existe uma lista com esse nome.');
+    }
+    _userLists.add({
+      'id': 'list-${DateTime.now().microsecondsSinceEpoch}',
+      'name': cleanName,
+      'item_ids': <String>[],
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    notifyListeners();
+    await _persistLists();
+  }
+
+  Future<void> deleteList(String id) async {
+    final before = _userLists.length;
+    _userLists.removeWhere((list) => list['id'] == id);
+    if (_userLists.length == before) return;
+    notifyListeners();
+    await _persistLists();
+  }
+
+  Future<void> toggleItemInList(String listId, String mediaId) async {
+    final index = _userLists.indexWhere((list) => list['id'] == listId);
+    if (index < 0 || !_items.any((item) => item.id == mediaId)) return;
+    final ids = List<String>.from(_userLists[index]['item_ids'] as List);
+    if (ids.contains(mediaId)) {
+      ids.remove(mediaId);
+    } else {
+      ids.add(mediaId);
+    }
+    _userLists[index] = {
+      ..._userLists[index],
+      'item_ids': ids,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    notifyListeners();
+    await _persistLists();
+  }
+
+  List<MediaItem> itemsInList(String listId) {
+    final index = _userLists.indexWhere((entry) => entry['id'] == listId);
+    if (index < 0) return const [];
+    final ids = (_userLists[index]['item_ids'] as List).whereType<String>().toSet();
+    return _items.where((item) => ids.contains(item.id)).toList(growable: false);
+  }
+
+  Future<void> _persistLists() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ok = await prefs.setString(_listsKey, jsonEncode(_userLists));
+      if (!ok) throw StateError('O armazenamento local recusou a gravação das listas.');
+    } catch (error) {
+      persistenceError = 'Falha ao salvar listas: $error';
+      notifyListeners();
+    }
   }
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
