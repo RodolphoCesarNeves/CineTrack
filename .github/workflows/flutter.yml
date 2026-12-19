@@ -74,7 +74,23 @@ jobs:
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test --coverage
-      - run: flutter build apk --release
+      # Maven Central may rate-limit dependency downloads (HTTP 429).
+      # Retry the release build with backoff; keep the job failed if all attempts fail.
+      - name: Build release APK with dependency-download retries
+        run: |
+          for attempt in 1 2 3; do
+            echo "Release build attempt ${attempt}/3"
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              delay=$((attempt * 60))
+              echo "Build failed; retrying in ${delay}s"
+              sleep "${delay}"
+            fi
+          done
+          echo "Release APK build failed after 3 attempts" >&2
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: cinetrack-release-apk
