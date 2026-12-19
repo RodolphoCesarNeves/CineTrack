@@ -49,7 +49,13 @@ class AppState extends ChangeNotifier {
     try {
       await _dataStore.initialize();
       final restored = await _dataStore.loadItems();
-      _items..clear()..addAll(restored);
+      final now = DateTime.now().toUtc();
+      _items
+        ..clear()
+        ..addAll(restored.map((item) => item.copyWith(
+          createdAt: item.createdAt ?? now,
+          updatedAt: item.updatedAt ?? item.createdAt ?? now,
+        )));
       final restoredLists = await _dataStore.loadLists();
       _userLists..clear()..addAll(restoredLists.map((row) {
         final map = Map<String, dynamic>.from(row);
@@ -275,7 +281,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> addMedia(MediaItem item) async {
     if (_items.any((existing) => existing.id == item.id)) return;
-    _items.add(item);
+    final now = DateTime.now().toUtc();
+    _items.add(item.copyWith(
+      createdAt: item.createdAt ?? now,
+      updatedAt: item.updatedAt ?? now,
+    ));
     notifyListeners();
     await _persist();
   }
@@ -292,7 +302,9 @@ class AppState extends ChangeNotifier {
   Future<void> _replace(String id, MediaItem Function(MediaItem) transform) async {
     final index = _items.indexWhere((e) => e.id == id);
     if (index < 0) return;
-    final updated = transform(_items[index]);
+    final updated = transform(_items[index]).copyWith(
+      updatedAt: DateTime.now().toUtc(),
+    );
     if (updated == _items[index]) return;
     _items[index] = updated;
     notifyListeners();
