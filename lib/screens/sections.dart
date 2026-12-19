@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
+import '../models/media_item.dart';
 import '../providers/app_state.dart';
 import 'home_shell.dart';
 
