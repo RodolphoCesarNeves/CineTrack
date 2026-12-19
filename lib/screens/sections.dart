@@ -14,22 +14,38 @@ class WatchScreen extends StatelessWidget {
       const Text('CineTrack', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
       const SizedBox(height: 20),
       const _SectionTitle('Próximos episódios'),
-      ...state.series.map((item) => MediaTile(
-        title: item.title,
-        subtitle: '${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos',
-        progress: item.progress,
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            tooltip: item.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
-            onPressed: () => state.toggleFavorite(item.id),
-            icon: Icon(item.isFavorite ? Icons.favorite : Icons.favorite_border, color: item.isFavorite ? Colors.pinkAccent : null),
-          ),
-          IconButton(
-            tooltip: 'Marcar próximo episódio como assistido',
-            onPressed: item.watchedEpisodes >= item.totalEpisodes ? null : () => state.markNextEpisode(item.id),
-            icon: const Icon(Icons.check_circle_outline, color: AppTheme.green),
-          ),
-        ]),
+      ...state.series.map((item) => Card(
+        child: ExpansionTile(
+          key: ValueKey('series-${item.id}'),
+          title: Text(item.title),
+          subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
+          onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
+          children: [
+            if (state.isLoadingSeasons(item.id))
+              const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())
+            else if (item.seasons.isEmpty)
+              const ListTile(title: Text('Temporadas indisponíveis. Configure a chave TMDB para carregar episódios.'))
+            else
+              ...item.seasons.map((season) => ExpansionTile(
+                title: Text(season.name),
+                subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
+                trailing: IconButton(
+                  tooltip: 'Alternar temporada completa',
+                  icon: Icon(season.episodes.isNotEmpty && season.watchedCount == season.episodes.length
+                    ? Icons.check_circle : Icons.done_all),
+                  onPressed: season.episodes.isEmpty ? null : () => state.markSeasonWatched(
+                    item.id, season.id, season.watchedCount != season.episodes.length),
+                ),
+                children: season.episodes.map((episode) => CheckboxListTile(
+                  value: episode.isWatched,
+                  title: Text('E${episode.number}: ${episode.name}'),
+                  subtitle: episode.airDate == null ? null : Text(episode.airDate!),
+                  onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
+                )).toList(),
+              )),
+          ],
+        ),
+      )),
       )),
       const SizedBox(height: 16),
       const _SectionTitle('Não iniciadas'),
@@ -207,14 +223,7 @@ class ListsScreen extends StatelessWidget {
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
-          TextButton(
-          onPressed: () async {
-            await context.read<AppState>().clearApiCredentials();
-            if (dialogContext.mounted) Navigator.pop(dialogContext);
-          },
-          child: const Text('Remover chaves'),
-        ),
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Criar')),
         ],
       ),
