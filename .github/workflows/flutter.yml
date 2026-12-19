@@ -97,6 +97,9 @@ jobs:
             echo "file_picker Gradle file was not found in the pub cache" >&2
             exit 1
           fi
+          # file_picker currently declares API 34 directly instead of using
+          # Flutter's compileSdkVersion, so align that literal explicitly.
+          sed -i -E 's/compileSdk([[:space:]]*=[[:space:]]*|[[:space:]]+)34/compileSdk = 36/g; s/compileSdkVersion([[:space:]]+)34/compileSdkVersion 36/g' "$file_picker_gradle"
           if ! grep -Eq 'compileSdk([[:space:]]*=)?[[:space:]]*36' "$file_picker_gradle"; then
             echo "file_picker compileSdk was not aligned to API 36" >&2
             echo "Gradle file: $file_picker_gradle"
