@@ -71,6 +71,28 @@ jobs:
             exit 1
           fi
       - run: flutter pub get
+      - name: Align cached Android plugin compile SDK
+        shell: bash
+        run: |
+          # Some Flutter plugins set their own compileSdk and ignore the root
+          # project's Android extension configuration. Patch the resolved plugin
+          # Gradle scripts after pub get so AAR metadata checks use API 36.
+          mapfile -t plugin_gradle_files < <(find "${PUB_CACHE:-$HOME/.pub-cache}/hosted" -type f \\( -name build.gradle -o -name build.gradle.kts \\) -path '*/android/*' 2>/dev/null)
+          patched=0
+          for file in "${plugin_gradle_files[@]}"; do
+            if grep -q 'flutter.compileSdkVersion' "$file"; then
+              sed -i -E 's/compileSdk[[:space:]]*=[[:space:]]*flutter\.compileSdkVersion/compileSdk = 36/g; s/compileSdk[[:space:]]+flutter\.compileSdkVersion/compileSdk 36/g' "$file"
+              patched=$((patched + 1))
+            fi
+          done
+          echo "Patched ${patched} cached plugin Gradle files."
+          file_picker_gradle=$(find "${PUB_CACHE:-$HOME/.pub-cache}/hosted" -type f \\( -name build.gradle -o -name build.gradle.kts \\) -path '*/file_picker-*/android/*' -print -quit)
+          if [ -z "$file_picker_gradle" ] || ! grep -Eq 'compileSdk([[:space:]]*=)?[[:space:]]*36' "$file_picker_gradle"; then
+            echo "file_picker compileSdk was not aligned to API 36" >&2
+            [ -n "$file_picker_gradle" ] && { echo "Gradle file: $file_picker_gradle"; grep -n 'compileSdk' "$file_picker_gradle" || true; }
+            exit 1
+          fi
+          echo "Verified file_picker uses compileSdk 36: $file_picker_gradle"
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test --coverage
