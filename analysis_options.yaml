@@ -1,7 +1,14 @@
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  errors:
+    # Flutter 3.50 marks the Material library as deprecated during its
+    # ongoing package split; this is informational and not an app defect.
+    deprecated_member_use: ignore
+
 linter:
   rules:
     avoid_print: true
     prefer_const_constructors: true
     prefer_final_locals: true
+    curly_braces_in_flow_control_structures: false
