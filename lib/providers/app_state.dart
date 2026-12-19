@@ -373,12 +373,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> importAndLinkBackup() async {
-    final path = await _backupFiles.pickAndLink();
-    if (path == null) return;
-    _linkedBackupPath = path;
-    final source = await _backupFiles.readLinked();
-    if (source == null) throw const FormatException('Não foi possível ler o backup importado.');
-    await _mergeBackupSource(source, writeBack: true);
+    final source = await _backupFiles.pickContent();
+    if (source == null) return;
+    _backupService.decode(source);
+    await _mergeBackupSource(source, writeBack: false);
+    await _backupFiles.linkContent(_backupService.encode(_backupDocument()));
+    _linkedBackupPath = await _backupFiles.linkedPath;
   }
 
   Future<void> syncLinkedBackup() async {
