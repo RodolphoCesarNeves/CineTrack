@@ -33,7 +33,7 @@ void main() {
     expect(store.values['cinetrack.api.tmdb'], 'tmdb-secret');
     expect(store.values['cinetrack.api.trakt'], 'trakt-secret');
 
-    await state.saveApiCredentials(tmdbKey: '', traktClientId: '');
+    await state.clearApiCredentials();
     expect(store.values, isEmpty);
     state.dispose();
   });
