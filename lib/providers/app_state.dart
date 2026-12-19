@@ -332,7 +332,7 @@ class AppState extends ChangeNotifier {
 
   void _addTombstone(String collection, String id) {
     final now = DateTime.now().toUtc().toIso8601String();
-    _tombstones.removeWhere((row) => row['collection'] == collection && row['id'] == id);
+    _tombstones.removeWhere((row) => row['collection'] == collection && (row['record_id'] ?? row['id']) == id);
     _tombstones.add({
       'id': '$collection:$id',
       'collection': collection,
