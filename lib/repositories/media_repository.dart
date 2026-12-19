@@ -1,4 +1,5 @@
 import '../models/media_item.dart';
+import '../models/season_episode.dart';
 import '../services/media_api_client.dart';
 
 /// Cascading catalogue search. YouTube is deliberately excluded from catalogue
@@ -55,6 +56,55 @@ class MediaRepository {
       if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'tvmaze');
     }
     return null;
+  }
+
+  Future<List<Season>> fetchSeasons(String mediaId) async {
+    if (tmdbKey.isEmpty || !mediaId.startsWith('tmdb:')) return const [];
+    final showId = mediaId.substring(5);
+    final details = await client.getJson(
+      'https://api.themoviedb.org/3/tv/$showId',
+      query: {'api_key': tmdbKey, 'language': 'pt-BR'},
+    );
+    final rows = details?['seasons'];
+    if (rows is! List) return const [];
+    final seasons = <Season>[];
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final row = Map<String, dynamic>.from(raw);
+      final number = (row['season_number'] as num?)?.toInt();
+      final id = row['id'];
+      if (number == null || id == null || number == 0) continue;
+      final data = await client.getJson(
+        'https://api.themoviedb.org/3/tv/$showId/season/$number',
+        query: {'api_key': tmdbKey, 'language': 'pt-BR'},
+      );
+      final episodeRows = data?['episodes'];
+      final episodes = <Episode>[];
+      if (episodeRows is List) {
+        for (final value in episodeRows) {
+          if (value is! Map) continue;
+          final episode = Map<String, dynamic>.from(value);
+          final episodeId = episode['id'];
+          final episodeNumber = (episode['episode_number'] as num?)?.toInt();
+          if (episodeId == null || episodeNumber == null) continue;
+          episodes.add(Episode(
+            id: 'tmdb:$episodeId',
+            number: episodeNumber,
+            name: episode['name']?.toString() ?? 'Episódio $episodeNumber',
+            overview: episode['overview']?.toString() ?? '',
+            airDate: episode['air_date']?.toString(),
+            runtimeMinutes: (episode['runtime'] as num?)?.toInt(),
+          ));
+        }
+      }
+      seasons.add(Season(
+        id: 'tmdb:$id',
+        number: number,
+        name: row['name']?.toString() ?? 'Temporada $number',
+        episodes: episodes,
+      ));
+    }
+    return seasons;
   }
 
   /// Converts provider-specific search payloads into the app's stable model.
