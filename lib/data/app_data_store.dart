@@ -15,8 +15,8 @@ abstract class AppDataStore {
 }
 
 class SqliteAppDataStore implements AppDataStore {
-  SqliteAppDataStore({DatabaseFactory? databaseFactory, String? databasePath})
-      : _databaseFactory = databaseFactory ?? databaseFactoryDefault,
+  SqliteAppDataStore({DatabaseFactory? factory, String? databasePath})
+      : _databaseFactory = factory ?? databaseFactory,
         _databasePath = databasePath;
 
   final DatabaseFactory _databaseFactory;
