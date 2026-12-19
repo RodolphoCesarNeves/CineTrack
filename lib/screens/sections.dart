@@ -46,7 +46,6 @@ class WatchScreen extends StatelessWidget {
           ],
         ),
       )),
-      )),
       const SizedBox(height: 16),
       const _SectionTitle('Não iniciadas'),
       if (state.series.every((item) => item.watchedEpisodes > 0))
