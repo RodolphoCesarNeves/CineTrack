@@ -1,36 +1,166 @@
+import '../models/media_item.dart';
 import '../services/media_api_client.dart';
 
-/// Cascading catalogue search. YouTube enriches trailers; it is not a full catalogue.
+/// Cascading catalogue search. YouTube is deliberately excluded from catalogue
+/// fallback: it is a video/trailer provider, not a source of canonical media.
 class MediaRepository {
-  MediaRepository({required this.client, this.tmdbKey = '', this.traktClientId = '', this.youtubeKey = ''});
+  MediaRepository({
+    required this.client,
+    this.tmdbKey = '',
+    this.traktClientId = '',
+  });
+
   final MediaApiClient client;
-  final String tmdbKey, traktClientId, youtubeKey;
+  final String tmdbKey;
+  final String traktClientId;
 
   Future<Map<String, dynamic>?> search(String query, {String type = 'multi'}) async {
-    if (query.trim().isEmpty) return null;
+    final term = query.trim();
+    if (term.isEmpty) return null;
+
     if (tmdbKey.isNotEmpty) {
-      final data = await client.getJson('https://api.themoviedb.org/3/search/$type',
-        query: {'api_key': tmdbKey, 'query': query, 'language': 'pt-BR', 'region': 'BR'});
+      final data = await client.getJson(
+        'https://api.themoviedb.org/3/search/$type',
+        query: {
+          'api_key': tmdbKey,
+          'query': term,
+          'language': 'pt-BR',
+          'region': 'BR',
+          'include_adult': false,
+        },
+      );
       if (_has(data, 'results')) return _tag(data!, 'tmdb');
     }
+
     if (traktClientId.isNotEmpty) {
       final traktType = type == 'movie' || type == 'show' ? type : 'show,movie';
-      final data = await client.getJson('https://api.trakt.tv/search/$traktType', query: {'query': query, 'extended': 'full'},
-        headers: {'trakt-api-version': '2', 'trakt-api-key': traktClientId});
-      if (data != null && data.isNotEmpty) return _tag({'results': data.values.first is List ? data.values.first : data}, 'trakt');
+      final data = await client.getJson(
+        'https://api.trakt.tv/search/$traktType',
+        query: {'query': term, 'extended': 'full'},
+        headers: {
+          'trakt-api-version': '2',
+          'trakt-api-key': traktClientId,
+        },
+      );
+      final rows = _asList(data?['results']) ?? _asList(data?['items']);
+      if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'trakt');
     }
+
     if (type == 'multi' || type == 'tv' || type == 'series' || type == 'show') {
-      final data = await client.getJson('https://api.tvmaze.com/search/shows', query: {'q': query});
-      if (data != null && data.isNotEmpty) return _tag({'results': data.values.first is List ? data.values.first : data}, 'tvmaze');
-    }
-    if (youtubeKey.isNotEmpty) {
-      final data = await client.getJson('https://www.googleapis.com/youtube/v3/search',
-        query: {'part': 'snippet', 'type': 'video', 'q': '$query trailer', 'key': youtubeKey});
-      if (_has(data, 'items')) return _tag(data!, 'youtube');
+      final data = await client.getJson(
+        'https://api.tvmaze.com/search/shows',
+        query: {'q': term},
+      );
+      final rows = _asList(data?['results']) ?? _asList(data?['items']);
+      if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'tvmaze');
     }
     return null;
   }
 
-  bool _has(Map<String, dynamic>? data, String key) => data?[key] is List && (data![key] as List).isNotEmpty;
-  Map<String, dynamic> _tag(Map<String, dynamic> data, String source) => {...data, '_source': source};
+  /// Converts provider-specific search payloads into the app's stable model.
+  List<MediaItem> normalizeResults(
+    Map<String, dynamic> response, {
+    String? requestedType,
+  }) {
+    final source = response['_source'] as String? ?? 'tmdb';
+    final rows = _asList(response['results']) ?? const [];
+    final normalized = <MediaItem>[];
+    for (final raw in rows) {
+      final row = _asMap(raw);
+      if (row == null) continue;
+      final item = switch (source) {
+        'tmdb' => _fromTmdb(row, requestedType),
+        'trakt' => _fromTrakt(row, requestedType),
+        'tvmaze' => _fromTvMaze(row),
+        _ => null,
+      };
+      if (item != null && item.title.trim().isNotEmpty) normalized.add(item);
+    }
+    final seen = <String>{};
+    return normalized.where((item) => seen.add(item.id)).toList(growable: false);
+  }
+
+  MediaItem? _fromTmdb(Map<String, dynamic> row, String? requestedType) {
+    final mediaType = row['media_type']?.toString();
+    final isMovie = mediaType == 'movie' || (mediaType == null && requestedType == 'movie');
+    final isSeries = mediaType == 'tv' || (mediaType == null && (requestedType == 'tv' || requestedType == 'series' || requestedType == 'show'));
+    if (!isMovie && !isSeries) return null;
+    final id = row['id'];
+    final title = (isMovie ? row['title'] : row['name'])?.toString();
+    if (id == null || title == null || title.trim().isEmpty) return null;
+    final date = (isMovie ? row['release_date'] : row['first_air_date'])?.toString();
+    return MediaItem(
+      id: 'tmdb:$id',
+      title: title.trim(),
+      type: isMovie ? MediaType.movie : MediaType.series,
+      overview: row['overview']?.toString() ?? '',
+      posterUrl: _tmdbImage(row['poster_path']),
+      backdropUrl: _tmdbImage(row['backdrop_path']),
+      year: _year(date),
+    );
+  }
+
+  MediaItem? _fromTrakt(Map<String, dynamic> row, String? requestedType) {
+    final kind = row['type']?.toString();
+    final raw = _asMap(row[kind]) ?? _asMap(row['movie']) ?? _asMap(row['show']);
+    if (raw == null) return null;
+    final isMovie = kind == 'movie' || (kind == null && requestedType == 'movie');
+    final title = raw['title']?.toString();
+    final ids = _asMap(raw['ids']);
+    final id = ids?['tmdb'] ?? ids?['trakt'] ?? ids?['slug'];
+    if (title == null || title.trim().isEmpty || id == null) return null;
+    return MediaItem(
+      id: 'trakt:$id',
+      title: title.trim(),
+      type: isMovie ? MediaType.movie : MediaType.series,
+      year: (raw['year'] as num?)?.toInt(),
+      overview: raw['overview']?.toString() ?? '',
+      runtimeMinutes: (raw['runtime'] as num?)?.toInt(),
+    );
+  }
+
+  MediaItem? _fromTvMaze(Map<String, dynamic> row) {
+    final show = _asMap(row['show']) ?? row;
+    final id = show['id'];
+    final title = show['name']?.toString();
+    if (id == null || title == null || title.trim().isEmpty) return null;
+    final image = _asMap(show['image']);
+    final premiered = show['premiered']?.toString();
+    return MediaItem(
+      id: 'tvmaze:$id',
+      title: title.trim(),
+      type: MediaType.series,
+      overview: _stripHtml(show['summary']?.toString() ?? ''),
+      posterUrl: image?['medium']?.toString(),
+      backdropUrl: image?['original']?.toString(),
+      year: _year(premiered),
+      runtimeMinutes: (show['runtime'] as num?)?.toInt(),
+    );
+  }
+
+  String? _tmdbImage(dynamic path) {
+    final value = path?.toString();
+    if (value == null || value.isEmpty || value == 'null') return null;
+    return 'https://image.tmdb.org/t/p/w500$value';
+  }
+
+  int? _year(String? value) {
+    if (value == null || value.length < 4) return null;
+    return int.tryParse(value.substring(0, 4));
+  }
+
+  String _stripHtml(String value) => value
+      .replaceAll(RegExp(r'<[^>]*>'), ' ')
+      .replaceAll(RegExp(r'&nbsp;'), ' ')
+      .replaceAll(RegExp(r'&amp;'), '&')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim();
+
+  List<dynamic>? _asList(dynamic value) => value is List ? value : null;
+  Map<String, dynamic>? _asMap(dynamic value) =>
+      value is Map ? Map<String, dynamic>.from(value) : null;
+  bool _has(Map<String, dynamic>? data, String key) =>
+      data?[key] is List && (data![key] as List).isNotEmpty;
+  Map<String, dynamic> _tag(Map<String, dynamic> data, String source) =>
+      {...data, '_source': source};
 }
