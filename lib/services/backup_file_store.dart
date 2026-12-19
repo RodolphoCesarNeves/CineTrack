@@ -17,7 +17,7 @@ class BackupFileStore {
   Future<String?> get linkedPath async =>
       (await SharedPreferences.getInstance()).getString(_linkedPathKey);
 
-  Future<String?> pickAndLink() async {
+  Future<String?> pickContent() async {
     final selected = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json'],
@@ -27,13 +27,16 @@ class BackupFileStore {
     final file = selected.files.single;
     final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
     if (bytes == null) throw const FileSystemException('Não foi possível ler o arquivo selecionado.');
+    return String.fromCharCodes(bytes);
+  }
+
+  Future<void> linkContent(String content) async {
     final directory = await getApplicationSupportDirectory();
     final target = File(path.join(directory.path, _fileName));
     await target.parent.create(recursive: true);
-    await target.writeAsBytes(bytes, flush: true);
+    await target.writeAsString(content, flush: true);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_linkedPathKey, target.path);
-    return target.path;
   }
 
   Future<String?> readLinked() async {
