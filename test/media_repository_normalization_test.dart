@@ -1,0 +1,93 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:cinetrack/models/media_item.dart';
+import 'package:cinetrack/repositories/media_repository.dart';
+import 'package:cinetrack/services/media_api_client.dart';
+
+void main() {
+  group('MediaRepository.normalizeResults', () {
+    final repository = MediaRepository(client: MediaApiClient());
+
+    test('normalizes TMDB movie and series with Portuguese metadata fields', () {
+      final items = repository.normalizeResults({
+        '_source': 'tmdb',
+        'results': [
+          {
+            'id': 101,
+            'media_type': 'movie',
+            'title': 'Filme de teste',
+            'overview': 'Sinopse',
+            'release_date': '2024-05-01',
+            'poster_path': '/poster.jpg',
+          },
+          {
+            'id': 202,
+            'media_type': 'tv',
+            'name': 'Série de teste',
+            'first_air_date': '2023-02-03',
+          },
+        ],
+      });
+      expect(items, hasLength(2));
+      expect(items[0].id, 'tmdb:101');
+      expect(items[0].type, MediaType.movie);
+      expect(items[0].year, 2024);
+      expect(items[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
+      expect(items[1].type, MediaType.series);
+      expect(items[1].title, 'Série de teste');
+    });
+
+    test('normalizes Trakt wrapped movie/show records', () {
+      final items = repository.normalizeResults({
+        '_source': 'trakt',
+        'results': [
+          {'type': 'movie', 'movie': {'title': 'Trakt filme', 'year': 2020, 'ids': {'tmdb': 8}}},
+          {'type': 'show', 'show': {'title': 'Trakt série', 'year': 2021, 'ids': {'slug': 'trakt-serie'}}},
+        ],
+      });
+      expect(items, hasLength(2));
+      expect(items[0].type, MediaType.movie);
+      expect(items[0].id, 'trakt:8');
+      expect(items[1].type, MediaType.series);
+    });
+
+    test('normalizes TVMaze nested shows and strips summary markup', () {
+      final items = repository.normalizeResults({
+        '_source': 'tvmaze',
+        'results': [
+          {'score': 12, 'show': {
+            'id': 55,
+            'name': 'TVMaze show',
+            'premiered': '2019-10-10',
+            'summary': '<p>Uma <b>sinopse</b> &amp; texto.</p>',
+            'image': {'medium': 'https://img.test/medium.jpg'},
+          }},
+        ],
+      });
+      expect(items.single.id, 'tvmaze:55');
+      expect(items.single.year, 2019);
+      expect(items.single.overview, 'Uma sinopse & texto.');
+      expect(items.single.posterUrl, 'https://img.test/medium.jpg');
+    });
+
+    test('drops malformed and duplicate records', () {
+      final items = repository.normalizeResults({
+        '_source': 'tmdb',
+        'results': [
+          {'id': 1, 'media_type': 'movie', 'title': 'Duplicado'},
+          {'id': 1, 'media_type': 'movie', 'title': 'Duplicado'},
+          {'id': null, 'media_type': 'movie', 'title': 'Inválido'},
+          {'id': 3, 'media_type': 'person', 'name': 'Pessoa'},
+        ],
+      });
+      expect(items, hasLength(1));
+    });
+
+    test('does not treat YouTube payloads as catalogue results', () {
+      final items = repository.normalizeResults({
+        '_source': 'youtube',
+        'results': [{'id': {'videoId': 'x'}, 'snippet': {'title': 'Trailer'}}],
+      });
+      expect(items, isEmpty);
+    });
+  });
+}
