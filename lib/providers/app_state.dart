@@ -119,6 +119,64 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool isLoadingSeasons(String id) => _loadingSeasonIds.contains(id);
+  final Set<String> _loadingSeasonIds = {};
+
+  Future<void> loadSeasons(String mediaId) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0 || _items[index].type != MediaType.series ||
+        _items[index].seasons.isNotEmpty || _loadingSeasonIds.contains(mediaId)) return;
+    _loadingSeasonIds.add(mediaId);
+    notifyListeners();
+    try {
+      var repository = _mediaRepository;
+      if (repository == null) {
+        final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
+        final trakt = await _credentialsStore.read(_traktKey) ?? '';
+        repository = MediaRepository(client: MediaApiClient(), tmdbKey: tmdb, traktClientId: trakt);
+        _mediaRepository = repository;
+      }
+      final seasons = await repository.fetchSeasons(mediaId);
+      final current = _items.indexWhere((item) => item.id == mediaId);
+      if (current >= 0 && seasons.isNotEmpty) {
+        _items[current] = _items[current].copyWith(seasons: seasons);
+        await _persist();
+      }
+    } finally {
+      _loadingSeasonIds.remove(mediaId);
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleEpisodeWatched(String mediaId, String seasonId, String episodeId) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) return;
+    final item = _items[index];
+    final seasons = item.seasons.map((season) {
+      if (season.id != seasonId) return season;
+      return season.copyWith(episodes: season.episodes.map((episode) =>
+        episode.id == episodeId ? episode.copyWith(isWatched: !episode.isWatched) : episode).toList());
+    }).toList();
+    final watched = seasons.fold(0, (sum, season) => sum + season.watchedCount);
+    final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
+    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watched, totalEpisodes: total);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> markSeasonWatched(String mediaId, String seasonId, bool watched) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) return;
+    final item = _items[index];
+    final seasons = item.seasons.map((season) => season.id != seasonId ? season :
+      season.copyWith(episodes: season.episodes.map((episode) => episode.copyWith(isWatched: watched)).toList())).toList();
+    final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
+    final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
+    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total);
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> searchMedia(String query, {String type = 'multi'}) async {
     final term = query.trim();
     if (term.isEmpty) {
