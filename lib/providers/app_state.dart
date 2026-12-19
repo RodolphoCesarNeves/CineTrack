@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +8,8 @@ import '../data/app_data_store.dart';
 import '../repositories/media_repository.dart';
 import '../services/api_credentials_store.dart';
 import '../services/media_api_client.dart';
+import '../services/backup_service.dart';
+import '../services/backup_file_store.dart';
 
 class AppState extends ChangeNotifier {
   AppState({MediaRepository? mediaRepository, ApiCredentialsStore? credentialsStore, AppDataStore? dataStore})
@@ -19,6 +22,7 @@ class AppState extends ChangeNotifier {
   static const _themeKey = 'cinetrack.theme_mode.v1';
   static const _tmdbKey = 'cinetrack.api.tmdb';
   static const _traktKey = 'cinetrack.api.trakt';
+  static const _tombstonesKey = 'cinetrack.backup.tombstones.v1';
 
   MediaRepository? _mediaRepository;
   final ApiCredentialsStore _credentialsStore;
@@ -37,6 +41,11 @@ class AppState extends ChangeNotifier {
   List<Map<String, dynamic>> get userLists => _userLists.map((list) => Map<String, dynamic>.unmodifiable(list)).toList(growable: false);
 
   final List<MediaItem> _items = [];
+  final List<Map<String, dynamic>> _tombstones = [];
+  final BackupService _backupService = BackupService();
+  final BackupFileStore _backupFiles = BackupFileStore();
+  String? get linkedBackupPath => _linkedBackupPath;
+  String? _linkedBackupPath;
 
   List<MediaItem> get items => List.unmodifiable(_items);
   List<MediaItem> get series => _items.where((e) => e.type == MediaType.series).toList();
@@ -63,6 +72,11 @@ class AppState extends ChangeNotifier {
         return map;
       }).where((row) => row['id'] is String && row['name'] is String));
       final prefs = await SharedPreferences.getInstance();
+      _tombstones
+        ..clear()
+        ..addAll((jsonDecode(prefs.getString(_tombstonesKey) ?? '[]') as List)
+            .whereType<Map>().map((row) => Map<String, dynamic>.from(row)));
+      _linkedBackupPath = prefs.getString('cinetrack.backup.linked_path.v1');
       final savedTheme = prefs.getString(_themeKey);
       if (savedTheme == ThemeMode.light.name) themeMode = ThemeMode.light;
       if (savedTheme == ThemeMode.dark.name) themeMode = ThemeMode.dark;
@@ -221,11 +235,13 @@ class AppState extends ChangeNotifier {
     if (_userLists.any((list) => (list['name'] as String).toLowerCase() == cleanName.toLowerCase())) {
       throw ArgumentError('Já existe uma lista com esse nome.');
     }
+    final now = DateTime.now().toUtc().toIso8601String();
     _userLists.add({
       'id': 'list-${DateTime.now().microsecondsSinceEpoch}',
       'name': cleanName,
+      'created_at': now,
       'item_ids': <String>[],
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'updated_at': now,
     });
     notifyListeners();
     await _persistLists();
@@ -234,6 +250,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteList(String id) async {
     final before = _userLists.length;
     _userLists.removeWhere((list) => list['id'] == id);
+    if (_userLists.length != before) _addTombstone('user_lists', id);
     if (_userLists.length == before) return;
     notifyListeners();
     await _persistLists();
@@ -294,6 +311,7 @@ class AppState extends ChangeNotifier {
     final exists = _items.any((item) => item.id == id);
     if (exists) {
       _items.removeWhere((item) => item.id == id);
+      _addTombstone('media_items', id);
       notifyListeners();
       await _persist();
     }
@@ -309,6 +327,94 @@ class AppState extends ChangeNotifier {
     _items[index] = updated;
     notifyListeners();
     await _persist();
+  }
+
+
+  void _addTombstone(String collection, String id) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    _tombstones.removeWhere((row) => row['collection'] == collection && row['id'] == id);
+    _tombstones.add({
+      'id': '$collection:$id',
+      'collection': collection,
+      'record_id': id,
+      'deleted_at': now,
+      'updated_at': now,
+    });
+    unawaited(_saveTombstones());
+  }
+
+  Future<void> _saveTombstones() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tombstonesKey, jsonEncode(_tombstones));
+  }
+
+  Map<String, dynamic> _backupDocument() => _backupService.createDocument(
+    collections: {
+      'media_items': _items.map((item) {
+        final now = DateTime.now().toUtc();
+        final json = item.toJson();
+        json['created_at'] = (item.createdAt ?? now).toUtc().toIso8601String();
+        json['updated_at'] = (item.updatedAt ?? item.createdAt ?? now).toUtc().toIso8601String();
+        return json;
+      }).toList(),
+      'user_lists': _userLists.map((list) {
+        final row = Map<String, dynamic>.from(list);
+        row['updated_at'] ??= DateTime.now().toUtc().toIso8601String();
+        return row;
+      }).toList(),
+      'tombstones': _tombstones.map((row) => Map<String, dynamic>.from(row)).toList(),
+    },
+    preferences: {'theme_mode': themeMode.name},
+  );
+
+  Future<void> exportBackup() async {
+    final document = _backupDocument();
+    await _backupFiles.shareExport(_backupService.encode(document));
+  }
+
+  Future<void> importAndLinkBackup() async {
+    final path = await _backupFiles.pickAndLink();
+    if (path == null) return;
+    _linkedBackupPath = path;
+    final source = await _backupFiles.readLinked();
+    if (source == null) throw const FormatException('Não foi possível ler o backup importado.');
+    await _mergeBackupSource(source, writeBack: true);
+  }
+
+  Future<void> syncLinkedBackup() async {
+    final source = await _backupFiles.readLinked();
+    if (source == null) {
+      throw const FormatException('O backup vinculado não está disponível. Importe o arquivo novamente.');
+    }
+    await _mergeBackupSource(source, writeBack: true);
+  }
+
+  Future<void> _mergeBackupSource(String source, {required bool writeBack}) async {
+    final remote = _backupService.decode(source);
+    final merged = _backupService.mergeDocuments(local: _backupDocument(), remote: remote);
+    final mediaRows = (merged['media_items'] as List).cast<Map<String, dynamic>>();
+    final listRows = (merged['user_lists'] as List).cast<Map<String, dynamic>>();
+    final tombstones = (merged['tombstones'] as List).cast<Map<String, dynamic>>();
+    final now = DateTime.now().toUtc();
+    final restored = mediaRows.map((row) => MediaItem.fromJson({
+      ...row,
+      'created_at': row['created_at'] ?? now.toIso8601String(),
+      'updated_at': row['updated_at'] ?? now.toIso8601String(),
+    })).toList();
+    _items
+      ..clear()
+      ..addAll(restored);
+    _userLists
+      ..clear()
+      ..addAll(listRows.map((row) => Map<String, dynamic>.from(row)));
+    _tombstones
+      ..clear()
+      ..addAll(tombstones.map((row) => Map<String, dynamic>.from(row)));
+    await _dataStore.saveItems(_items);
+    await _dataStore.saveLists(_userLists);
+    await _saveTombstones();
+    notifyListeners();
+    if (writeBack) await _backupFiles.writeLinked(_backupService.encode(merged));
   }
 
   @override
