@@ -106,16 +106,15 @@ class AppState extends ChangeNotifier {
   Future<void> saveApiCredentials({required String tmdbKey, required String traktClientId}) async {
     final tmdb = tmdbKey.trim();
     final trakt = traktClientId.trim();
-    if (tmdb.isEmpty) {
-      await _credentialsStore.delete(_tmdbKey);
-    } else {
-      await _credentialsStore.write(_tmdbKey, tmdb);
-    }
-    if (trakt.isEmpty) {
-      await _credentialsStore.delete(_traktKey);
-    } else {
-      await _credentialsStore.write(_traktKey, trakt);
-    }
+    if (tmdb.isNotEmpty) await _credentialsStore.write(_tmdbKey, tmdb);
+    if (trakt.isNotEmpty) await _credentialsStore.write(_traktKey, trakt);
+    _mediaRepository = null;
+    notifyListeners();
+  }
+
+  Future<void> clearApiCredentials() async {
+    await _credentialsStore.delete(_tmdbKey);
+    await _credentialsStore.delete(_traktKey);
     _mediaRepository = null;
     notifyListeners();
   }
