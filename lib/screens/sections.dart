@@ -207,7 +207,14 @@ class ListsScreen extends StatelessWidget {
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          TextButton(
+          onPressed: () async {
+            await context.read<AppState>().clearApiCredentials();
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+          },
+          child: const Text('Remover chaves'),
+        ),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Criar')),
         ],
       ),
@@ -331,13 +338,13 @@ Future<void> _showApiSettings(BuildContext context) async {
               controller: tmdb,
               obscureText: true,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'TMDB API key', helperText: 'Principal catálogo de filmes e séries'),
+              decoration: const InputDecoration(labelText: 'TMDB API key', helperText: 'Principal catálogo. Deixe em branco para manter a chave atual.'),
             ),
             TextField(
               controller: trakt,
               obscureText: true,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Usado como alternativa ao TMDB'),
+              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Alternativa ao TMDB. Deixe em branco para manter a chave atual.'),
             ),
             const SizedBox(height: 8),
             const Text('As chaves são armazenadas no armazenamento seguro do Android e não entram no backup.'),
