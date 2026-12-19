@@ -137,7 +137,7 @@ class BackupService {
       final records = (result[collection] as List).cast<Map<String, dynamic>>();
       result[collection] = records.where((record) {
         final deletion = tombstones.where((tombstone) =>
-          tombstone['id'].toString() == record['id'].toString() &&
+          (tombstone['record_id'] ?? tombstone['id']).toString() == record['id'].toString() &&
           (tombstone['collection'] == null || tombstone['collection'] == collection) &&
           BackupMerge.isDeleted(tombstone)).fold<DateTime?>(null, (latest, tombstone) {
             final deleted = DateTime.parse(tombstone['updated_at'] as String);
