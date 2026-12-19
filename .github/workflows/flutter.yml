@@ -24,13 +24,41 @@ jobs:
           if [ ! -d android ]; then
             flutter create --platforms=android --org com.rodolphocesar.cinetrack .
           fi
-          # Current Flutter plugins require Android API 36 at compile time.
+          # Set API 36 for the app module and every Android plugin module.
           if [ -f android/app/build.gradle.kts ]; then
             sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
           elif [ -f android/app/build.gradle ]; then
             sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 36/' android/app/build.gradle
           else
             echo "Android app Gradle build file not found" >&2
+            exit 1
+          fi
+          if [ -f android/build.gradle.kts ]; then
+            cat >> android/build.gradle.kts <<'GRADLE'
+          
+          // Keep Android library plugins aligned with the app compile SDK.
+          subprojects {
+              afterEvaluate {
+                  (extensions.findByName("android") as? com.android.build.gradle.BaseExtension)
+                      ?.compileSdkVersion(36)
+              }
+          }
+          GRADLE
+          elif [ -f android/build.gradle ]; then
+            cat >> android/build.gradle <<'GRADLE'
+          
+          // Keep Android library plugins aligned with the app compile SDK.
+          subprojects {
+              afterEvaluate {
+                  def androidExtension = extensions.findByName("android")
+                  if (androidExtension != null) {
+                      androidExtension.compileSdkVersion 36
+                  }
+              }
+          }
+          GRADLE
+          else
+            echo "Android root Gradle build file not found" >&2
             exit 1
           fi
       - run: flutter pub get
