@@ -12,7 +12,6 @@ void main() {
 
 class CineTrackApp extends StatelessWidget {
   const CineTrackApp({super.key});
-
   @override
   Widget build(BuildContext context) => Consumer<AppState>(
     builder: (context, state, _) => MaterialApp(
