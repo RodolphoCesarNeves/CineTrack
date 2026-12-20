@@ -176,6 +176,25 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> markSeriesWatched(String mediaId, bool watched) async {
+    await loadSeasons(mediaId);
+    final item = _items.where((entry) => entry.id == mediaId).first;
+    for (final season in item.seasons) {
+      await markSeasonWatched(mediaId, season.id, watched);
+    }
+    final current = _items.indexWhere((entry) => entry.id == mediaId);
+    if (current >= 0) {
+      final latest = _items[current];
+      _items[current] = latest.copyWith(
+        watchedEpisodes: watched ? latest.computedTotalEpisodes : 0,
+        totalEpisodes: latest.computedTotalEpisodes,
+        updatedAt: DateTime.now().toUtc(),
+      );
+      await _persist();
+      notifyListeners();
+    }
+  }
+
   Future<void> markSeasonWatched(String mediaId, String seasonId, bool watched) async {
     final index = _items.indexWhere((item) => item.id == mediaId);
     if (index < 0) return;
