@@ -38,7 +38,7 @@ class AppTheme {
       ).copyWith(
         headlineLarge: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: foreground, letterSpacing: -.6),
         headlineMedium: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: foreground),
-        titleLarge: TextStyle(fontSize: 21, fontWeight: FontWeight.w750, color: foreground),
+        titleLarge: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: foreground),
         titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: foreground),
         bodyMedium: TextStyle(fontSize: 14, color: foreground),
         bodySmall: TextStyle(fontSize: 12, color: mutedText),
