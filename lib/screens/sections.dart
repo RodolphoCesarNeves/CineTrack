@@ -338,7 +338,7 @@ class ProfileScreen extends StatelessWidget {
       ...state.watchHistory.take(20).map((entry) => ListTile(
         leading: const Icon(Icons.history),
         title: Text(entry['title']?.toString() ?? 'Mídia'),
-        subtitle: Text(entry['activity']?.toString() ?? ''),
+        subtitle: Text('${entry['activity'] ?? ''} • ${entry['watched_at'] == null ? '' : DateTime.parse(entry['watched_at'] as String).toLocal().toString().substring(0, 16)}'),
         trailing: IconButton(tooltip: 'Remover do histórico', onPressed: () => state.removeHistoryEntry(entry['id'] as String), icon: const Icon(Icons.close)),
       )),
       if (state.watchHistory.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: state.clearHistory, child: const Text('Limpar histórico'))),
