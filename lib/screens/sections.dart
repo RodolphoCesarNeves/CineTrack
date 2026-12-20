@@ -123,6 +123,27 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}'),
               const SizedBox(height: 16),
               Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
+              const SizedBox(height: 12),
+              const Text('Sua avaliação'),
+              Row(children: [
+                ...List.generate(5, (index) => IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => context.read<AppState>().setRating(item.id, index + 1),
+                  icon: Icon(index < (item.userRating ?? 0) ? Icons.star : Icons.star_border, color: AppTheme.yellow),
+                )),
+                IconButton(
+                  tooltip: 'Curtir',
+                  onPressed: () => context.read<AppState>().toggleLiked(item.id),
+                  icon: Icon(item.isLiked ? Icons.favorite : Icons.favorite_border,
+                    color: item.isLiked ? AppTheme.redBright : null),
+                ),
+                IconButton(
+                  tooltip: 'Compartilhar',
+                  onPressed: () => Share.share('${item.title} — CineTrack'),
+                  icon: const Icon(Icons.share_outlined),
+                ),
+              ]),
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () async {
