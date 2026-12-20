@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/app_state.dart';
@@ -25,9 +26,10 @@ class HomeShell extends StatelessWidget {
 }
 
 class MediaTile extends StatelessWidget {
-  const MediaTile({super.key, required this.title, required this.subtitle, this.progress, this.onTap, this.trailing});
+  const MediaTile({super.key, required this.title, required this.subtitle, this.progress, this.posterUrl, this.onTap, this.trailing});
   final String title, subtitle;
   final double? progress;
+  final String? posterUrl;
   final VoidCallback? onTap;
   final Widget? trailing;
   @override
@@ -35,7 +37,12 @@ class MediaTile extends StatelessWidget {
     onTap: onTap,
     leading: Container(width: 48, height: 68,
       decoration: BoxDecoration(color: AppTheme.yellow.withValues(alpha: .18), borderRadius: BorderRadius.circular(8)),
-      child: const Icon(Icons.movie_creation_outlined, color: AppTheme.yellow)),
+      clipBehavior: Clip.antiAlias,
+      child: posterUrl == null || posterUrl!.isEmpty
+        ? const Icon(Icons.local_movies_outlined, color: AppTheme.yellow)
+        : CachedNetworkImage(imageUrl: posterUrl!, fit: BoxFit.cover,
+            placeholder: (_, __) => const Icon(Icons.local_movies_outlined, color: AppTheme.yellow),
+            errorWidget: (_, __, ___) => const Icon(Icons.local_movies_outlined, color: AppTheme.yellow))),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
     subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(subtitle),

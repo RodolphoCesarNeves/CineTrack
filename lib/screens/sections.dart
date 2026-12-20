@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
@@ -18,7 +19,19 @@ class WatchScreen extends StatelessWidget {
         child: ExpansionTile(
           key: ValueKey('series-${item.id}'),
           title: Text(item.title),
-          subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
+            const SizedBox(height: 7),
+            LinearProgressIndicator(value: item.progress, minHeight: 5),
+          ]),
+          trailing: PopupMenuButton<String>(
+            tooltip: 'Opções da série',
+            onSelected: (value) => state.markSeriesWatched(item.id, value == 'watched'),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'watched', child: Text('Marcar série inteira como assistida')),
+              PopupMenuItem(value: 'unwatched', child: Text('Desmarcar série inteira')),
+            ],
+          ),
           onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
           children: [
             if (state.isLoadingSeasons(item.id))
@@ -93,6 +106,7 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _controller = TextEditingController();
+  String _mediaFilter = 'multi';
 
   @override
   void dispose() {
@@ -102,7 +116,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _search() async {
     FocusScope.of(context).unfocus();
-    await context.read<AppState>().searchMedia(_controller.text);
+    await context.read<AppState>().searchMedia(_controller.text, type: _mediaFilter);
   }
 
   void _showDetails(MediaItem item) {
@@ -121,6 +135,27 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}'),
               const SizedBox(height: 16),
               Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
+              const SizedBox(height: 12),
+              const Text('Sua avaliação'),
+              Row(children: [
+                ...List.generate(5, (index) => IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => context.read<AppState>().setRating(item.id, index + 1),
+                  icon: Icon(index < (item.userRating ?? 0) ? Icons.star : Icons.star_border, color: AppTheme.yellow),
+                )),
+                IconButton(
+                  tooltip: 'Curtir',
+                  onPressed: () => context.read<AppState>().toggleLiked(item.id),
+                  icon: Icon(item.isLiked ? Icons.favorite : Icons.favorite_border,
+                    color: item.isLiked ? AppTheme.redBright : null),
+                ),
+                IconButton(
+                  tooltip: 'Compartilhar',
+                  onPressed: () => Share.share('${item.title} — CineTrack'),
+                  icon: const Icon(Icons.share_outlined),
+                ),
+              ]),
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () async {
@@ -148,12 +183,21 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         const _SectionTitle('Explorar'),
+        SegmentedButton<String>(segments: const [
+          ButtonSegment(value: 'multi', label: Text('Tudo')),
+          ButtonSegment(value: 'tv', label: Text('Séries')),
+          ButtonSegment(value: 'movie', label: Text('Filmes')),
+        ], selected: {_mediaFilter}, onSelectionChanged: (value) {
+          setState(() => _mediaFilter = value.first);
+          if (_controller.text.trim().isNotEmpty) _search();
+        }),
+        const SizedBox(height: 12),
         TextField(
           controller: _controller,
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _search(),
           decoration: InputDecoration(
-            hintText: 'Buscar séries e filmes',
+            hintText: _mediaFilter == 'movie' ? 'Buscar filmes' : _mediaFilter == 'tv' ? 'Buscar séries' : 'Buscar séries e filmes',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(
               tooltip: 'Pesquisar',
@@ -187,6 +231,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           const _SectionTitle('Resultados'),
           ...state.searchResults.map((item) => MediaTile(
             title: item.title,
+            posterUrl: item.posterUrl,
             subtitle: '${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}',
             onTap: () => _showDetails(item),
             trailing: IconButton(
@@ -300,6 +345,15 @@ class ProfileScreen extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     children: [
       const _SectionTitle('Seu perfil'),
+      const _SectionTitle('Histórico'),
+      if (state.watchHistory.isEmpty) const Text('Seus filmes e episódios assistidos aparecerão aqui com a data.'),
+      ...state.watchHistory.take(20).map((entry) => ListTile(
+        leading: const Icon(Icons.history),
+        title: Text(entry['title']?.toString() ?? 'Mídia'),
+        subtitle: Text('${entry['activity'] ?? ''} • ${entry['watched_at'] == null ? '' : DateTime.parse(entry['watched_at'] as String).toLocal().toString().substring(0, 16)}'),
+        trailing: IconButton(tooltip: 'Remover do histórico', onPressed: () => state.removeHistoryEntry(entry['id'] as String), icon: const Icon(Icons.close)),
+      )),
+      if (state.watchHistory.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: state.clearHistory, child: const Text('Limpar histórico'))),
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Estatísticas', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 14),
