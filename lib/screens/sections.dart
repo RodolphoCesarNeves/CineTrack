@@ -19,7 +19,19 @@ class WatchScreen extends StatelessWidget {
         child: ExpansionTile(
           key: ValueKey('series-${item.id}'),
           title: Text(item.title),
-          subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
+            const SizedBox(height: 7),
+            LinearProgressIndicator(value: item.progress, minHeight: 5),
+          ]),
+          trailing: PopupMenuButton<String>(
+            tooltip: 'Opções da série',
+            onSelected: (value) => state.markSeriesWatched(item.id, value == 'watched'),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'watched', child: Text('Marcar série inteira como assistida')),
+              PopupMenuItem(value: 'unwatched', child: Text('Desmarcar série inteira')),
+            ],
+          ),
           onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
           children: [
             if (state.isLoadingSeasons(item.id))
