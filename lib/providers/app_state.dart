@@ -23,6 +23,7 @@ class AppState extends ChangeNotifier {
   static const _tmdbKey = 'cinetrack.api.tmdb';
   static const _traktKey = 'cinetrack.api.trakt';
   static const _tombstonesKey = 'cinetrack.backup.tombstones.v1';
+  static const _historyKey = 'cinetrack.watch_history.v1';
 
   MediaRepository? _mediaRepository;
   final ApiCredentialsStore _credentialsStore;
@@ -30,6 +31,8 @@ class AppState extends ChangeNotifier {
   List<MediaItem> searchResults = const [];
   bool isSearching = false;
   String? searchError;
+  final List<Map<String, dynamic>> _watchHistory = [];
+  List<Map<String, dynamic>> get watchHistory => List.unmodifiable(_watchHistory);
 
   late final Future<void> ready;
   ThemeMode themeMode = ThemeMode.dark;
@@ -77,6 +80,10 @@ class AppState extends ChangeNotifier {
         ..addAll((jsonDecode(prefs.getString(_tombstonesKey) ?? '[]') as List)
             .whereType<Map>().map((row) => Map<String, dynamic>.from(row)));
       _linkedBackupPath = prefs.getString('cinetrack.backup.linked_path.v1');
+      _watchHistory
+        ..clear()
+        ..addAll((jsonDecode(prefs.getString(_historyKey) ?? '[]') as List)
+            .whereType<Map>().map((row) => Map<String, dynamic>.from(row)));
       final savedTheme = prefs.getString(_themeKey);
       if (savedTheme == ThemeMode.light.name) themeMode = ThemeMode.light;
       if (savedTheme == ThemeMode.dark.name) themeMode = ThemeMode.dark;
@@ -147,14 +154,24 @@ class AppState extends ChangeNotifier {
     final index = _items.indexWhere((item) => item.id == mediaId);
     if (index < 0) return;
     final item = _items[index];
+    String? episodeTitle;
+    int? seasonNumber;
     final seasons = item.seasons.map((season) {
       if (season.id != seasonId) return season;
-      return season.copyWith(episodes: season.episodes.map((episode) =>
-        episode.id == episodeId ? episode.copyWith(isWatched: !episode.isWatched) : episode).toList());
+      seasonNumber = season.number;
+      return season.copyWith(episodes: season.episodes.map((episode) {
+        if (episode.id == episodeId) {
+          episodeTitle = episode.name;
+          return episode.copyWith(isWatched: !episode.isWatched);
+        }
+        return episode;
+      }).toList());
     }).toList();
     final watched = seasons.fold(0, (sum, season) => sum + season.watchedCount);
     final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
     _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watched, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
+    final changed = seasons.firstWhere((season) => season.id == seasonId).episodes.firstWhere((episode) => episode.id == episodeId);
+    if (changed.isWatched) _recordHistory(item, 'Temporada $seasonNumber • ${episodeTitle ?? changed.name}');
     notifyListeners();
     await _persist();
   }
@@ -291,7 +308,44 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
-  Future<void> toggleMovieWatched(String id) => _replace(id, (e) => e.copyWith(isWatched: !e.isWatched));
+  Future<void> toggleMovieWatched(String id) async {
+    final item = _items.where((entry) => entry.id == id).firstOrNull;
+    if (item == null) return;
+    final watched = !item.isWatched;
+    await _replace(id, (entry) => entry.copyWith(isWatched: watched));
+    if (watched) _recordHistory(item, 'Filme assistido');
+  }
+
+  Future<void> setRating(String id, int? rating) => _replace(id, (item) => item.copyWith(userRating: rating));
+  Future<void> toggleLiked(String id) => _replace(id, (item) => item.copyWith(isLiked: !item.isLiked));
+
+  void _recordHistory(MediaItem item, String activity) {
+    _watchHistory.insert(0, {
+      'id': '${item.id}:${DateTime.now().microsecondsSinceEpoch}',
+      'media_id': item.id, 'title': item.title, 'activity': activity,
+      'poster_url': item.posterUrl,
+      'watched_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    if (_watchHistory.length > 500) _watchHistory.removeRange(500, _watchHistory.length);
+    unawaited(_saveHistory());
+  }
+
+  Future<void> _saveHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_historyKey, jsonEncode(_watchHistory));
+  }
+
+  Future<void> removeHistoryEntry(String id) async {
+    _watchHistory.removeWhere((entry) => entry['id'] == id);
+    await _saveHistory();
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    _watchHistory.clear();
+    await _saveHistory();
+    notifyListeners();
+  }
   Future<void> markNextEpisode(String id) => _replace(id, (e) => e.copyWith(
     watchedEpisodes: (e.watchedEpisodes + 1).clamp(0, e.totalEpisodes),
   ));
