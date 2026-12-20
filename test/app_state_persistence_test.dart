@@ -30,6 +30,8 @@ void main() {
     expect(restored.type, item.type);
     expect(restored.progress, closeTo(1 / 3, 0.0001));
     expect(restored.isFavorite, isTrue);
+    expect(restored.createdAt, isNull);
+    expect(restored.updatedAt, isNull);
   });
 
   test('library and theme survive AppState recreation', () async {
@@ -37,6 +39,8 @@ void main() {
     final first = AppState(dataStore: store);
     await first.ready;
     await first.addMedia(const MediaItem(id: 'tmdb:2001', title: 'Duna: Parte Dois', type: MediaType.movie));
+    expect(first.items.single.createdAt, isNotNull);
+    expect(first.items.single.updatedAt, isNotNull);
     await first.toggleTheme();
     await first.toggleMovieWatched('tmdb:2001');
     await first.addMedia(const MediaItem(
@@ -65,5 +69,10 @@ void main() {
     final second = AppState(dataStore: store);
     await second.ready;
     expect(second.items.any((item) => item.id == 'tmdb:2001'), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    final prefs = await SharedPreferences.getInstance();
+    final tombstones = prefs.getString('cinetrack.backup.tombstones.v1');
+    expect(tombstones, contains('tmdb:2001'));
+    expect(tombstones, contains('media_items'));
   });
 }

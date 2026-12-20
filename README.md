@@ -104,6 +104,11 @@ A biblioteca e as listas pessoais são persistidas em SQLite (`cinetrack.db`) na
 Ainda pendentes: tabelas normalizadas `seasons`, `episodes`, `watch_progress`, `ratings`, `user_list_items`, `settings` (sem segredos) e cache de provedores.
 
 ## Backup JSON e sincronização
+
+A camada JSON versão 2 valida schema, tamanho, timestamps, IDs e duplicatas; credenciais de API são excluídas. O perfil oferece ações de exportar, importar/vincular e sincronizar. A importação cria uma cópia gerenciada pelo app no diretório persistente de suporte; o vínculo aponta para essa cópia, que sobrevive ao encerramento e reinício do processo. Importar outro JSON válido substitui o vínculo; cancelar ou selecionar um JSON inválido não altera o vínculo anterior. Exportar apenas compartilha uma cópia e não muda o arquivo vinculado.
+
+A sincronização mescla biblioteca e listas pelo `updated_at` (mais recente vence; empate favorece o SQLite local) e grava o resultado mesclado na cópia vinculada. Exclusões são mantidas em tombstones com coleção, ID original, `deleted_at` e `updated_at`, impedindo ressurgimento de registros antigos. O app atualiza timestamps em alterações de mídia e mantém tombstones em SharedPreferences. Ainda é necessária a validação em dispositivo Android real, inclusive encerramento/reabertura, indisponibilidade do armazenamento e gravação do arquivo gerenciado.
+
 Estrutura ilustrativa:
 ```json
 {
@@ -189,7 +194,7 @@ O workflow Android deve configurar Java/Flutter, instalar dependências, validar
 - [x] Temporadas e episódios individuais com progresso por episódio (TMDB), marcação individual e por temporada com persistência local.
 - [ ] Filmes, avaliações, reações e listas.
 - [ ] Estatísticas.
-- [ ] Backup JSON e merge bidirecional.
+- [x] Backup JSON versão 2, exportação/compartilhamento, importação com vínculo persistente gerenciado pelo app, merge bidirecional e tombstones (testes/CI em validação).
 - [ ] Integração SAF testada em Android real.
 - [ ] Polimento e APK release validado.
 
