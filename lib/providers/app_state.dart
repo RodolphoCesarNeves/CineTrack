@@ -135,11 +135,6 @@ class AppState extends ChangeNotifier {
       if (repository == null) {
         final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
         final trakt = await _credentialsStore.read(_traktKey) ?? '';
-        if (tmdb.isEmpty && trakt.isEmpty && type == 'movie') {
-          searchResults = const [];
-          searchError = 'Para pesquisar filmes, configure uma chave TMDB ou um Trakt Client ID em Perfil > Configurações e APIs. O catálogo gratuito alternativo disponível pesquisa séries.';
-          return;
-        }
         repository = MediaRepository(client: MediaApiClient(), tmdbKey: tmdb, traktClientId: trakt);
         _mediaRepository = repository;
       }
@@ -210,6 +205,11 @@ class AppState extends ChangeNotifier {
       if (repository == null) {
         final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
         final trakt = await _credentialsStore.read(_traktKey) ?? '';
+        if (tmdb.isEmpty && trakt.isEmpty && type == 'movie') {
+          searchResults = const [];
+          searchError = 'Para pesquisar filmes, configure uma chave TMDB ou um Trakt Client ID em Perfil > Configurações e APIs. O catálogo gratuito alternativo disponível pesquisa séries.';
+          return;
+        }
         repository = MediaRepository(
           client: MediaApiClient(),
           tmdbKey: tmdb,
