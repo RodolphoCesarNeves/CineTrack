@@ -135,6 +135,11 @@ class AppState extends ChangeNotifier {
       if (repository == null) {
         final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
         final trakt = await _credentialsStore.read(_traktKey) ?? '';
+        if (tmdb.isEmpty && trakt.isEmpty && type == 'movie') {
+          searchResults = const [];
+          searchError = 'Para pesquisar filmes, configure uma chave TMDB ou um Trakt Client ID em Perfil > Configurações e APIs. O catálogo gratuito alternativo disponível pesquisa séries.';
+          return;
+        }
         repository = MediaRepository(client: MediaApiClient(), tmdbKey: tmdb, traktClientId: trakt);
         _mediaRepository = repository;
       }
@@ -217,7 +222,10 @@ class AppState extends ChangeNotifier {
           ? const []
           : repository.normalizeResults(response, requestedType: type);
       if (searchResults.isEmpty) {
-        searchError = 'Nenhum resultado encontrado. Confira a conexão ou configure uma chave TMDB/Trakt.';
+        searchError = (await _credentialsStore.read(_tmdbKey) ?? '').isEmpty &&
+                (await _credentialsStore.read(_traktKey) ?? '').isEmpty
+            ? 'Nenhum resultado disponível no catálogo gratuito de séries. Para filmes e catálogo completo, configure uma chave TMDB ou Trakt em Perfil > Configurações e APIs.'
+            : 'Nenhum título encontrado. Confira a grafia ou tente outro termo.';
       }
     } catch (_) {
       searchResults = const [];
@@ -309,8 +317,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
   Future<void> toggleMovieWatched(String id) async {
-    final item = _items.where((entry) => entry.id == id).firstOrNull;
-    if (item == null) return;
+    final index = _items.indexWhere((entry) => entry.id == id);
+    if (index < 0) return;
+    final item = _items[index];
     final watched = !item.isWatched;
     await _replace(id, (entry) => entry.copyWith(isWatched: watched));
     if (watched) _recordHistory(item, 'Filme assistido');
