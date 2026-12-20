@@ -337,6 +337,7 @@ class AppState extends ChangeNotifier {
     });
     if (_watchHistory.length > 500) _watchHistory.removeRange(500, _watchHistory.length);
     unawaited(_saveHistory());
+    notifyListeners();
   }
 
   Future<void> _saveHistory() async {
