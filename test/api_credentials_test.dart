@@ -21,18 +21,18 @@ class _MemoryCredentials implements ApiCredentialsStore {
 }
 
 void main() {
-  test('API credentials are stored through the secure-store abstraction', () async {
+  test('Trakt public client ID uses the secure-store abstraction without a TMDB key', () async {
     final store = _MemoryCredentials();
+    store.values['cinetrack.api.tmdb'] = 'legacy-tmdb-key';
     final state = AppState(credentialsStore: store, dataStore: MemoryAppDataStore());
     await state.ready;
 
     await state.saveApiCredentials(
-      tmdbKey: 'tmdb-secret',
       traktClientId: 'trakt-secret',
     );
 
-    expect(store.values['cinetrack.api.tmdb'], 'tmdb-secret');
     expect(store.values['cinetrack.api.trakt'], 'trakt-secret');
+    expect(store.values.containsKey('cinetrack.api.tmdb'), isTrue);
 
     await state.clearApiCredentials();
     expect(store.values, isEmpty);

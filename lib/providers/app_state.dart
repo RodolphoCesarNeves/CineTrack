@@ -20,7 +20,6 @@ class AppState extends ChangeNotifier {
   }
 
   static const _themeKey = 'cinetrack.theme_mode.v1';
-  static const _tmdbKey = 'cinetrack.api.tmdb';
   static const _traktKey = 'cinetrack.api.trakt';
   static const _tombstonesKey = 'cinetrack.backup.tombstones.v1';
 
@@ -98,17 +97,16 @@ class AppState extends ChangeNotifier {
     return _writeQueue;
   }
 
-  Future<void> saveApiCredentials({required String tmdbKey, required String traktClientId}) async {
-    final tmdb = tmdbKey.trim();
+  Future<void> saveApiCredentials({required String traktClientId}) async {
     final trakt = traktClientId.trim();
-    if (tmdb.isNotEmpty) await _credentialsStore.write(_tmdbKey, tmdb);
     if (trakt.isNotEmpty) await _credentialsStore.write(_traktKey, trakt);
     _mediaRepository = null;
     notifyListeners();
   }
 
   Future<void> clearApiCredentials() async {
-    await _credentialsStore.delete(_tmdbKey);
+    // Remove the legacy client-side TMDB credential when the user clears API settings.
+    await _credentialsStore.delete('cinetrack.api.tmdb');
     await _credentialsStore.delete(_traktKey);
     _mediaRepository = null;
     notifyListeners();
@@ -126,9 +124,8 @@ class AppState extends ChangeNotifier {
     try {
       var repository = _mediaRepository;
       if (repository == null) {
-        final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
         final trakt = await _credentialsStore.read(_traktKey) ?? '';
-        repository = MediaRepository(client: MediaApiClient(), tmdbKey: tmdb, traktClientId: trakt);
+        repository = MediaRepository(client: MediaApiClient(), traktClientId: trakt);
         _mediaRepository = repository;
       }
       final seasons = await repository.fetchSeasons(mediaId);
@@ -186,11 +183,9 @@ class AppState extends ChangeNotifier {
     try {
       var repository = _mediaRepository;
       if (repository == null) {
-        final tmdb = await _credentialsStore.read(_tmdbKey) ?? '';
         final trakt = await _credentialsStore.read(_traktKey) ?? '';
         repository = MediaRepository(
           client: MediaApiClient(),
-          tmdbKey: tmdb,
           traktClientId: trakt,
         );
         _mediaRepository = repository;
@@ -200,11 +195,13 @@ class AppState extends ChangeNotifier {
           ? const []
           : repository.normalizeResults(response, requestedType: type);
       if (searchResults.isEmpty) {
-        searchError = switch (response?['error']) {
-          'provider_auth_failed' => 'O catálogo TMDB está sem autenticação válida. A configuração do serviço precisa ser atualizada.',
-          'provider_rate_limited' => 'O catálogo recebeu muitas pesquisas. Aguarde um pouco e tente novamente.',
-          'catalog_unavailable' => 'O catálogo está indisponível. Verifique a conexão e tente novamente.',
-          _ => 'Nenhum resultado encontrado. Verifique a conexão e tente novamente.',
+        searchError = switch (response?['_error']) {
+          'authentication' => 'A autenticação do catálogo está indisponível. Tente novamente mais tarde.',
+          'rateLimited' => 'O catálogo recebeu muitas solicitações. Aguarde um pouco e tente novamente.',
+          'timeout' => 'O catálogo demorou para responder. Verifique a conexão e tente novamente.',
+          'network' => 'Sem conexão com o catálogo. Verifique sua internet e tente novamente.',
+          'unavailable' || 'invalidResponse' => 'O catálogo está temporariamente indisponível. Tente novamente.',
+          _ => 'Nenhum resultado encontrado.',
         };
       }
     } catch (_) {

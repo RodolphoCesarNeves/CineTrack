@@ -68,7 +68,7 @@ Direção das dependências: UI -> contratos/domínio <- implementações em dat
 
 ### Acompanhar séries
 1. Séries adicionadas aparecem em Assistir.
-2. Ao expandir uma série, o app carrega temporadas e episódios do TMDB quando a chave estiver configurada.
+2. Ao expandir uma série, o app carrega temporadas e episódios do TMDB por meio do Worker do CineTrack.
 3. É possível marcar/desmarcar cada episódio ou uma temporada inteira; o progresso agregado é recalculado e salvo no JSON local do item.
 4. Os episódios e seus estados são serializados junto ao título para preservar os dados na persistência atual.
 5. A migração SQLite e o uso de transações de banco continuam pendentes; agenda de exibição também permanece pendente.
@@ -84,14 +84,14 @@ Derivar total de episódios, filmes e duração a partir dos registros assistido
 
 ## APIs e fallback
 Ordem definida:
-1. TMDB: principal catálogo, imagens, temporadas, episódios e provedores.
+1. TMDB: principal catálogo, imagens, temporadas e episódios, acessado pelo Worker `cinetrack`.
 2. Trakt: fallback de metadados e calendário.
 3. TVMaze: fallback especialmente para séries e episódios.
 4. YouTube Data API v3: complemento para trailers e thumbnails.
 
 Regras: timeout curto e configurável; fallback para falha HTTP/rede, timeout ou resposta vazia; erros de autenticação/configuração não devem vazar segredos; normalizar respostas para entidades internas; cache local e suporte offline; respeitar limites, termos e atribuições; idioma pt-BR com fallback en-US.
 
-Chaves configuráveis em Configurações e armazenadas em flutter_secure_storage. Nunca comitar chaves, incluí-las no backup ou registrá-las em logs.
+O Token de Leitura do TMDB fica somente no secret `TMDB_API_KEY` do Worker Cloudflare. O Flutter não envia credenciais TMDB nem inclui chaves no APK. O Client ID público do Trakt pode ser configurado no app para as buscas públicas. A autorização da conta Trakt deverá usar OAuth Authorization Code com PKCE, sem client secret no app; o callback e os escopos ainda precisam ser definidos no cadastro do Trakt.
 
 - TMDB: https://developer.themoviedb.org/
 - Trakt: https://trakt.docs.apiary.io/

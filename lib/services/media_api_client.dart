@@ -11,27 +11,49 @@ class MediaApiClient {
 
   Future<Map<String, dynamic>?> getJson(String url, {Map<String, dynamic>? query, Map<String, String>? headers}) async {
     try {
-      final response = await _dio.get<dynamic>(url, queryParameters: query, options: Options(headers: headers, validateStatus: (status) => status != null && status < 500));
-      final status = response.statusCode;
-      if (status == null) return null;
-      if (status < 200 || status >= 300) {
-        if (response.data is Map) return Map<String, dynamic>.from(response.data as Map);
-        return null;
-      }
-      if (response.data is Map) {
-        return Map<String, dynamic>.from(response.data as Map);
-      }
-      // TVMaze and Trakt may return a top-level JSON array.
-      if (response.data is List) {
-        return {'results': List<dynamic>.from(response.data as List)};
-      }
-      return null;
-    } on DioException catch (error) {
-      final data = error.response?.data;
-      if (data is Map) return Map<String, dynamic>.from(data);
-      return null;
-    } on FormatException {
+      return await getJsonStrict(url, query: query, headers: headers);
+    } on MediaApiException {
       return null;
     }
   }
+
+  Future<Map<String, dynamic>> getJsonStrict(
+    String url, {
+    Map<String, dynamic>? query,
+    Map<String, String>? headers,
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(url, queryParameters: query, options: Options(headers: headers));
+      if (response.data is Map) return Map<String, dynamic>.from(response.data as Map);
+      // TVMaze and Trakt may return a top-level JSON array.
+      if (response.data is List) return {'results': List<dynamic>.from(response.data as List)};
+      throw const MediaApiException(MediaApiFailure.invalidResponse);
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      final data = error.response?.data;
+      final code = data is Map ? data['error']?.toString() : null;
+      if (code == 'upstream_authentication_failed' || status == 401) {
+        throw const MediaApiException(MediaApiFailure.authentication);
+      }
+      if (code == 'rate_limited' || status == 429) {
+        throw const MediaApiException(MediaApiFailure.rateLimited);
+      }
+      if (status == 504 || error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout || error.type == DioExceptionType.receiveTimeout) {
+        throw const MediaApiException(MediaApiFailure.timeout);
+      }
+      if (status != null && status >= 500) throw const MediaApiException(MediaApiFailure.unavailable);
+      if (status == null) throw const MediaApiException(MediaApiFailure.network);
+      throw const MediaApiException(MediaApiFailure.unavailable);
+    } on FormatException {
+      throw const MediaApiException(MediaApiFailure.invalidResponse);
+    }
+  }
+}
+
+enum MediaApiFailure { authentication, rateLimited, timeout, network, unavailable, invalidResponse }
+
+class MediaApiException implements Exception {
+  const MediaApiException(this.failure);
+  final MediaApiFailure failure;
 }
