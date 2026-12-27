@@ -77,7 +77,7 @@ Direção das dependências: UI -> contratos/domínio <- implementações em dat
 Marcar como assistido/favorito/pendente. Somar duração uma única vez quando assistido, evitando duplicidade ao alternar estado.
 
 ### Avaliações e listas
-Guardar estrelas (1–5), reação e nota pessoal localmente. Listas permitem criar, renomear, ordenar e excluir coleções. Remover um item de uma lista não apaga o título da biblioteca.
+A nota pessoal de 1 a 5 estrelas é independente da avaliação do catálogo (TMDB), fica salva no registro da mídia e acompanha o backup JSON. A avaliação só pode ser aplicada a títulos já adicionados à biblioteca. Listas permitem criar, renomear, ordenar e excluir coleções. Remover um item de uma lista não apaga o título da biblioteca.
 
 ### Estatísticas
 Derivar total de episódios, filmes e duração a partir dos registros assistidos. Durações desconhecidas devem ser identificadas como indisponíveis, não silenciosamente tratadas como zero.

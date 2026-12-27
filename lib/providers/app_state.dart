@@ -292,6 +292,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Saves a personal 1–5 star rating without overwriting the catalogue score.
+  Future<void> rateMedia(String id, int stars) {
+    if (stars < 1 || stars > 5) {
+      throw RangeError.range(stars, 1, 5, 'stars');
+    }
+    return _replace(id, (item) => item.copyWith(personalRating: stars));
+  }
+
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
   Future<void> toggleMovieWatched(String id) => _replace(id, (e) => e.copyWith(isWatched: !e.isWatched));
   Future<void> markNextEpisode(String id) => _replace(id, (e) => e.copyWith(

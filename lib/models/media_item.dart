@@ -12,6 +12,7 @@ class MediaItem {
     this.backdropUrl,
     this.year,
     this.rating,
+    this.personalRating,
     this.runtimeMinutes,
     this.totalEpisodes = 0,
     this.watchedEpisodes = 0,
@@ -27,6 +28,8 @@ class MediaItem {
   final String? posterUrl, backdropUrl;
   final int? year, runtimeMinutes;
   final double? rating;
+  /// User's own 1–5 star rating, separate from the catalogue score.
+  final int? personalRating;
   final int totalEpisodes, watchedEpisodes;
   final bool isFavorite, isWatched;
   final List<Season> seasons;
@@ -42,7 +45,7 @@ class MediaItem {
   Map<String, dynamic> toJson() => {
     'id': id, 'title': title, 'type': type.name, 'overview': overview,
     'poster_url': posterUrl, 'backdrop_url': backdropUrl, 'year': year,
-    'rating': rating,
+    'rating': rating, 'personal_rating': personalRating,
     'runtime_minutes': runtimeMinutes, 'total_episodes': totalEpisodes,
     'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
     'is_watched': isWatched,
@@ -60,6 +63,7 @@ class MediaItem {
     backdropUrl: json['backdrop_url'] as String?,
     year: json['year'] as int?,
     rating: (json['rating'] as num?)?.toDouble(),
+    personalRating: (json['personal_rating'] as num?)?.toInt(),
     runtimeMinutes: json['runtime_minutes'] as int?,
     totalEpisodes: (json['total_episodes'] as num?)?.toInt() ?? 0,
     watchedEpisodes: (json['watched_episodes'] as num?)?.toInt() ?? 0,
@@ -79,6 +83,7 @@ class MediaItem {
     int? totalEpisodes,
     bool? isFavorite,
     bool? isWatched,
+    int? personalRating,
     List<Season>? seasons,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -87,7 +92,7 @@ class MediaItem {
     overview: overview ?? this.overview,
     posterUrl: posterUrl ?? this.posterUrl,
     backdropUrl: backdropUrl ?? this.backdropUrl,
-    year: year, rating: rating, runtimeMinutes: runtimeMinutes,
+    year: year, rating: rating, personalRating: personalRating ?? this.personalRating, runtimeMinutes: runtimeMinutes,
     totalEpisodes: totalEpisodes ?? this.totalEpisodes,
     watchedEpisodes: watchedEpisodes ?? this.watchedEpisodes,
     isFavorite: isFavorite ?? this.isFavorite,
