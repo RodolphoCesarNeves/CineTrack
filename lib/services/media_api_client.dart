@@ -11,9 +11,13 @@ class MediaApiClient {
 
   Future<Map<String, dynamic>?> getJson(String url, {Map<String, dynamic>? query, Map<String, String>? headers}) async {
     try {
-      final response = await _dio.get<dynamic>(url, queryParameters: query, options: Options(headers: headers));
+      final response = await _dio.get<dynamic>(url, queryParameters: query, options: Options(headers: headers, validateStatus: (status) => status != null && status < 500));
       final status = response.statusCode;
-      if (status == null || status < 200 || status >= 300) return null;
+      if (status == null) return null;
+      if (status < 200 || status >= 300) {
+        if (response.data is Map) return Map<String, dynamic>.from(response.data as Map);
+        return null;
+      }
       if (response.data is Map) {
         return Map<String, dynamic>.from(response.data as Map);
       }
@@ -22,7 +26,9 @@ class MediaApiClient {
         return {'results': List<dynamic>.from(response.data as List)};
       }
       return null;
-    } on DioException {
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      if (data is Map) return Map<String, dynamic>.from(data);
       return null;
     } on FormatException {
       return null;

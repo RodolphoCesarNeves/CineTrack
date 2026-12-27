@@ -9,29 +9,23 @@ class MediaRepository {
     required this.client,
     this.tmdbKey = '',
     this.traktClientId = '',
+    this.workerBaseUrl = 'https://cinetrack.meujardim-ai.workers.dev',
   });
 
   final MediaApiClient client;
   final String tmdbKey;
   final String traktClientId;
+  final String workerBaseUrl;
 
   Future<Map<String, dynamic>?> search(String query, {String type = 'multi'}) async {
     final term = query.trim();
     if (term.isEmpty) return null;
 
-    if (tmdbKey.isNotEmpty) {
-      final data = await client.getJson(
-        'https://api.themoviedb.org/3/search/$type',
-        query: {
-          'api_key': tmdbKey,
-          'query': term,
-          'language': 'pt-BR',
-          'region': 'BR',
-          'include_adult': false,
-        },
-      );
-      if (_has(data, 'results')) return _tag(data!, 'tmdb');
-    }
+    final workerData = await client.getJson(
+      '$workerBaseUrl/api/search',
+      query: {'q': term, 'type': type},
+    );
+    if (_has(workerData, 'results')) return _tag(workerData!, 'tmdb');
 
     if (traktClientId.isNotEmpty) {
       final traktType = type == 'movie' || type == 'show' ? type : 'show,movie';
@@ -55,7 +49,7 @@ class MediaRepository {
       final rows = _asList(data?['results']) ?? _asList(data?['items']);
       if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'tvmaze');
     }
-    return null;
+    return workerData;
   }
 
   Future<List<Season>> fetchSeasons(String mediaId) async {
@@ -136,9 +130,9 @@ class MediaRepository {
     final isSeries = mediaType == 'tv' || (mediaType == null && (requestedType == 'tv' || requestedType == 'series' || requestedType == 'show'));
     if (!isMovie && !isSeries) return null;
     final id = row['id'];
-    final title = (isMovie ? row['title'] : row['name'])?.toString();
+    final title = (isMovie ? row['title'] : (row['name'] ?? row['title']))?.toString();
     if (id == null || title == null || title.trim().isEmpty) return null;
-    final date = (isMovie ? row['release_date'] : row['first_air_date'])?.toString();
+    final date = (isMovie ? row['release_date'] : (row['first_air_date'] ?? row['release_date']))?.toString();
     return MediaItem(
       id: 'tmdb:$id',
       title: title.trim(),
@@ -147,6 +141,7 @@ class MediaRepository {
       posterUrl: _tmdbImage(row['poster_path']),
       backdropUrl: _tmdbImage(row['backdrop_path']),
       year: _year(date),
+      voteAverage: (row['vote_average'] as num?)?.toDouble(),
     );
   }
 

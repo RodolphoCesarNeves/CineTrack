@@ -5,8 +5,8 @@ const corsHeaders = {
   "Content-Type": "application/json; charset=utf-8",
 };
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: corsHeaders });
+function json(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, ...extraHeaders } });
 }
 
 export default {
@@ -16,7 +16,7 @@ export default {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
 
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "cinetrack-api" });
+      return json({ status: "ok", service: "cinetrack" });
     }
     if (url.pathname !== "/api/search") return json({ error: "not_found" }, 404);
 
@@ -39,13 +39,21 @@ export default {
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
-        const status = response.status === 401 ? 502 : response.status;
-        return json({ error: "catalog_provider_error", provider: "tmdb", provider_status: response.status }, status);
+        const unauthorized = response.status === 401 || response.status === 403;
+        const status = unauthorized ? 502 : response.status;
+        const headers = response.status === 429
+          ? { "Retry-After": response.headers.get("Retry-After") || "60" }
+          : {};
+        return json({
+          error: unauthorized ? "provider_auth_failed" : response.status === 429 ? "provider_rate_limited" : "catalog_provider_error",
+          provider: "tmdb",
+        }, status, headers);
       }
       const payload = await response.json();
       const results = (payload.results || []).filter(item => item.media_type !== "person").map(item => ({
         id: String(item.id),
         type: item.media_type || (type === "movie" ? "movie" : "tv"),
+        media_type: item.media_type || (type === "movie" ? "movie" : "tv"),
         title: item.title || item.name || "",
         overview: item.overview || "",
         poster_path: item.poster_path || null,

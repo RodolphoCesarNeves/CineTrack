@@ -18,6 +18,7 @@ void main() {
             'overview': 'Sinopse',
             'release_date': '2024-05-01',
             'poster_path': '/poster.jpg',
+            'vote_average': 8.2,
           },
           {
             'id': 202,
@@ -32,8 +33,28 @@ void main() {
       expect(items[0].type, MediaType.movie);
       expect(items[0].year, 2024);
       expect(items[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
+      expect(items[0].voteAverage, 8.2);
       expect(items[1].type, MediaType.series);
       expect(items[1].title, 'Série de teste');
+    });
+
+    test('normalizes the Worker response shape for TV and keeps its date and rating', () {
+      final items = repository.normalizeResults({
+        '_source': 'tmdb',
+        'results': [
+          {
+            'id': '42',
+            'type': 'tv',
+            'media_type': 'tv',
+            'title': 'Série via Worker',
+            'release_date': '2022-03-04',
+            'vote_average': 7.6,
+          },
+        ],
+      }, requestedType: 'tv');
+      expect(items.single.title, 'Série via Worker');
+      expect(items.single.year, 2022);
+      expect(items.single.voteAverage, 7.6);
     });
 
     test('normalizes Trakt wrapped movie/show records', () {

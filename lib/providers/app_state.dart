@@ -200,7 +200,12 @@ class AppState extends ChangeNotifier {
           ? const []
           : repository.normalizeResults(response, requestedType: type);
       if (searchResults.isEmpty) {
-        searchError = 'Nenhum resultado encontrado. Confira a conexão ou configure uma chave TMDB/Trakt.';
+        searchError = switch (response?['error']) {
+          'provider_auth_failed' => 'O catálogo TMDB está sem autenticação válida. A configuração do serviço precisa ser atualizada.',
+          'provider_rate_limited' => 'O catálogo recebeu muitas pesquisas. Aguarde um pouco e tente novamente.',
+          'catalog_unavailable' => 'O catálogo está indisponível. Verifique a conexão e tente novamente.',
+          _ => 'Nenhum resultado encontrado. Verifique a conexão e tente novamente.',
+        };
       }
     } catch (_) {
       searchResults = const [];

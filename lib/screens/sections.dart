@@ -118,7 +118,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             children: [
               Text(item.title, style: Theme.of(sheetContext).textTheme.headlineSmall),
               const SizedBox(height: 8),
-              Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}'),
+              Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}${item.voteAverage == null ? '' : ' • ★ ${item.voteAverage!.toStringAsFixed(1)}'}'),
               const SizedBox(height: 16),
               Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
               const SizedBox(height: 20),
