@@ -39,8 +39,8 @@ void main() {
       type: MediaType.movie,
     ));
 
-    await expectLater(state.rateMedia('tmdb:603', 0), throwsRangeError);
-    await expectLater(state.rateMedia('tmdb:603', 6), throwsRangeError);
+    expect(() => state.rateMedia('tmdb:603', 0), throwsRangeError);
+    expect(() => state.rateMedia('tmdb:603', 6), throwsRangeError);
     expect(state.items.single.personalRating, isNull);
   });
 
