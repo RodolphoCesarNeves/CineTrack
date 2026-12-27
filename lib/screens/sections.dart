@@ -125,6 +125,33 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ],
               const SizedBox(height: 16),
               Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
+              const SizedBox(height: 16),
+              Consumer<AppState>(builder: (context, state, _) {
+                final saved = state.items.where((entry) => entry.id == item.id);
+                final currentRating = saved.isEmpty ? null : saved.first.personalRating;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Sua avaliação'),
+                    Row(
+                      children: List.generate(5, (index) => IconButton(
+                        tooltip: 'Avaliar com ${index + 1} estrelas',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () async {
+                          await state.addMedia(item);
+                          await state.rateMedia(item.id, index + 1);
+                        },
+                        icon: Icon(
+                          index < (currentRating ?? 0) ? Icons.star : Icons.star_border,
+                          color: Colors.amber,
+                        ),
+                      )),
+                    ),
+                    if (currentRating != null)
+                      Text('Sua nota: $currentRating/5'),
+                  ],
+                );
+              }),
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () async {
