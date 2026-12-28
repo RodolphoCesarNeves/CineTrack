@@ -27,7 +27,7 @@ class LibraryStatistics {
   final int titlesWithKnownRuntime;
 
   double get episodeProgress =>
-      totalEpisodes == 0 ? 0 : (watchedEpisodes / totalEpisodes).clamp(0, 1);
+      totalEpisodes == 0 ? 0 : (watchedEpisodes / totalEpisodes).clamp(0, 1).toDouble();
   
   static LibraryStatistics fromItems(Iterable<MediaItem> source) {
     final items = source.toList(growable: false);
@@ -62,7 +62,7 @@ class LibraryStatistics {
           : item.totalEpisodes;
       final itemWatched = hasEpisodeDetails
           ? item.computedWatchedEpisodes
-          : item.watchedEpisodes.clamp(0, itemTotal);
+          : item.watchedEpisodes.clamp(0, itemTotal).toInt();
       totalEpisodes += itemTotal;
       watchedEpisodes += itemWatched;
       if (itemTotal > 0 && itemWatched >= itemTotal) completedSeries++;
