@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
 import '../providers/app_state.dart';
+import '../services/library_statistics.dart';
 import 'home_shell.dart';
 
 class WatchScreen extends StatelessWidget {
@@ -299,70 +300,132 @@ class ListsScreen extends StatelessWidget {
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-  @override
-  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      const _SectionTitle('Seu perfil'),
-      Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Estatísticas', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 14),
-        Text('${state.watchedEpisodes} episódios assistidos'),
-        Text('${state.watchedMovies} filmes assistidos'),
-        Text('${state.favorites.length} títulos favoritos'),
-      ]))),
-      const SizedBox(height: 16),
-      const _SectionTitle('Favoritos'),
-      if (state.favorites.isEmpty)
-        const Text('Você ainda não adicionou títulos aos favoritos.')
-      else
-        ...state.favorites.map((item) => MediaTile(
-          title: item.title,
-          subtitle: item.type == MediaType.series ? 'Série' : 'Filme',
-          trailing: IconButton(
-            tooltip: 'Remover dos favoritos',
-            onPressed: () => state.toggleFavorite(item.id),
-            icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
-          ),
-        )),
-      const SizedBox(height: 16),
-      ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
-        trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),
-      ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Configurações e APIs'), onTap: () => _showApiSettings(context)),
-      const SizedBox(height: 16),
-      const _SectionTitle('Backup e sincronização'),
+
+  String _formatDuration(int minutes) {
+    final hours = minutes ~/ 60;
+    final remaining = minutes % 60;
+    if (hours == 0) return '${remaining}min';
+    if (remaining == 0) return '${hours}h';
+    return '${hours}h ${remaining}min';
+  }
+
+  Widget _statCard(BuildContext context, String label, String value, IconData icon) =>
       Card(
-        child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: Theme.of(context).colorScheme.secondary),
+              const SizedBox(height: 10),
+              Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(label, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
+    final stats = LibraryStatistics.fromItems(state.items);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const _SectionTitle('Seu perfil'),
+        const _SectionTitle('Estatísticas da biblioteca'),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: 1.55,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
           children: [
-            ListTile(
-              leading: const Icon(Icons.file_download_outlined),
-              title: const Text('Exportar backup JSON'),
-              subtitle: const Text('Compartilhar uma cópia dos dados atuais.'),
-              onTap: () => _runBackupAction(context, (state) => state.exportBackup()),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.file_open_outlined),
-              title: const Text('Importar e vincular arquivo'),
-              subtitle: Text(state.linkedBackupPath == null
-                ? 'Escolha um JSON para mesclar e manter vinculado.'
-                : 'Arquivo vinculado: ${state.linkedBackupPath!.split('/').last}'),
-              onTap: () => _runBackupAction(context, (state) => state.importAndLinkBackup()),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.sync),
-              title: const Text('Sincronizar dados'),
-              subtitle: const Text('Mesclar o SQLite e o backup vinculado nos dois sentidos.'),
-              onTap: state.linkedBackupPath == null
-                ? null
-                : () => _runBackupAction(context, (state) => state.syncLinkedBackup()),
+            _statCard(context, 'Títulos na biblioteca', '${stats.totalTitles}', Icons.video_library_outlined),
+            _statCard(context, 'Filmes assistidos', '${stats.watchedMovies}/${stats.movieCount}', Icons.movie_outlined),
+            _statCard(context, 'Séries concluídas', '${stats.completedSeries}/${stats.seriesCount}', Icons.tv_outlined),
+            _statCard(context, 'Episódios assistidos', '${stats.watchedEpisodes}/${stats.totalEpisodes}', Icons.check_circle_outline),
+            _statCard(context, 'Favoritos', '${stats.favoriteCount}', Icons.favorite_border),
+            _statCard(
+              context,
+              'Tempo conhecido assistido',
+              stats.titlesWithKnownRuntime == 0 ? 'Indisponível' : _formatDuration(stats.knownWatchedMinutes),
+              Icons.schedule,
             ),
           ],
         ),
-      ),
-    ],
-  ));
+        if (stats.totalEpisodes > 0) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Progresso geral das séries', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(value: stats.episodeProgress),
+                  const SizedBox(height: 6),
+                  Text('${(stats.episodeProgress * 100).round()}% concluído'),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        const _SectionTitle('Favoritos'),
+        if (state.favorites.isEmpty)
+          const Text('Você ainda não adicionou títulos aos favoritos.')
+        else
+          ...state.favorites.map((item) => MediaTile(
+            title: item.title,
+            subtitle: item.type == MediaType.series ? 'Série' : 'Filme',
+            trailing: IconButton(
+              tooltip: 'Remover dos favoritos',
+              onPressed: () => state.toggleFavorite(item.id),
+              icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+            ),
+          )),
+        const SizedBox(height: 16),
+        ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
+          trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),
+        ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Configurações e APIs'), onTap: () => _showApiSettings(context)),
+        const SizedBox(height: 16),
+        const _SectionTitle('Backup e sincronização'),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.file_download_outlined),
+                title: const Text('Exportar backup JSON'),
+                subtitle: const Text('Compartilhar uma cópia dos dados atuais.'),
+                onTap: () => _runBackupAction(context, (state) => state.exportBackup()),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.file_open_outlined),
+                title: const Text('Importar e vincular arquivo'),
+                subtitle: Text(state.linkedBackupPath == null
+                  ? 'Escolha um JSON para mesclar e manter vinculado.'
+                  : 'Arquivo vinculado: ${state.linkedBackupPath!.split('/').last}'),
+                onTap: () => _runBackupAction(context, (state) => state.importAndLinkBackup()),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.sync),
+                title: const Text('Sincronizar dados'),
+                subtitle: const Text('Mesclar o SQLite e o backup vinculado nos dois sentidos.'),
+                onTap: state.linkedBackupPath == null
+                  ? null
+                  : () => _runBackupAction(context, (state) => state.syncLinkedBackup()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  });
 }
 
 Future<void> _showApiSettings(BuildContext context) async {
