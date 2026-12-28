@@ -5,8 +5,46 @@ const corsHeaders = {
   "Content-Type": "application/json; charset=utf-8",
 };
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: corsHeaders });
+function json(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, ...extraHeaders },
+  });
+}
+
+function providerError(status, details = {}) {
+  if (status === 401 || status === 403) {
+    return json({ error: "upstream_authentication_failed", provider: "tmdb" }, 502);
+  }
+  if (status === 429) {
+    return json({ error: "rate_limited", provider: "tmdb" }, 429, { "Retry-After": "60" });
+  }
+  return json({ error: "upstream_error", provider: "tmdb", provider_status: status, ...details }, 502);
+}
+
+async function tmdbRequest(path, env, query = {}) {
+  if (!env.TMDB_API_KEY) {
+    return json({ error: "provider_not_configured", provider: "tmdb" }, 503);
+  }
+
+  const apiUrl = new URL(`https://api.themoviedb.org/3/${path}`);
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null) apiUrl.searchParams.set(key, String(value));
+  }
+
+  try {
+    const response = await fetch(apiUrl, {
+      headers: { Authorization: `Bearer ${env.TMDB_API_KEY}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return providerError(response.status);
+    return json(await response.json());
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      return json({ error: "upstream_timeout", provider: "tmdb" }, 504);
+    }
+    return json({ error: "upstream_unavailable", provider: "tmdb" }, 502);
+  }
 }
 
 export default {
@@ -16,46 +54,48 @@ export default {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
 
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "cinetrack-api" });
+      return json({ status: "ok", service: "cinetrack" });
     }
-    if (url.pathname !== "/api/search") return json({ error: "not_found" }, 404);
-
-    const query = (url.searchParams.get("q") || "").trim();
-    const type = url.searchParams.get("type") || "multi";
-    if (query.length < 2 || query.length > 120) return json({ error: "invalid_query", message: "Informe uma busca entre 2 e 120 caracteres." }, 400);
-    if (!["multi", "movie", "tv"].includes(type)) return json({ error: "invalid_type" }, 400);
-
-    if (!env.TMDB_API_KEY) return json({ error: "provider_not_configured", provider: "tmdb" }, 503);
-
-    const endpoint = type === "movie" ? "search/movie" : type === "tv" ? "search/tv" : "search/multi";
-    const apiUrl = new URL("https://api.themoviedb.org/3/" + endpoint);
-    apiUrl.searchParams.set("query", query);
-    apiUrl.searchParams.set("language", "pt-BR");
-    apiUrl.searchParams.set("include_adult", "false");
-
-    try {
-      const response = await fetch(apiUrl, {
-        headers: { Authorization: "Bearer " + env.TMDB_API_KEY, Accept: "application/json" },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) {
-        const status = response.status === 401 ? 502 : response.status;
-        return json({ error: "catalog_provider_error", provider: "tmdb", provider_status: response.status }, status);
+    if (url.pathname === "/api/search") {
+      const query = (url.searchParams.get("q") || "").trim();
+      const type = url.searchParams.get("type") || "multi";
+      if (query.length < 2 || query.length > 120) {
+        return json({ error: "invalid_query", message: "Informe uma busca entre 2 e 120 caracteres." }, 400);
       }
+      if (!["multi", "movie", "tv"].includes(type)) return json({ error: "invalid_type" }, 400);
+
+      const endpoint = type === "movie" ? "search/movie" : type === "tv" ? "search/tv" : "search/multi";
+      const response = await tmdbRequest(endpoint, env, {
+        query,
+        language: "pt-BR",
+        region: "BR",
+        include_adult: "false",
+      });
+      if (!response.ok) return response;
+
       const payload = await response.json();
-      const results = (payload.results || []).filter(item => item.media_type !== "person").map(item => ({
-        id: String(item.id),
-        type: item.media_type || (type === "movie" ? "movie" : "tv"),
-        title: item.title || item.name || "",
-        overview: item.overview || "",
-        poster_path: item.poster_path || null,
-        backdrop_path: item.backdrop_path || null,
-        release_date: item.release_date || item.first_air_date || null,
-        vote_average: item.vote_average ?? null,
-      }));
+      const results = (payload.results || [])
+        .filter(item => item.media_type !== "person")
+        .map(item => ({
+          id: String(item.id),
+          type: item.media_type || (type === "movie" ? "movie" : "tv"),
+          title: item.title || item.name || "",
+          overview: item.overview || "",
+          poster_path: item.poster_path || null,
+          backdrop_path: item.backdrop_path || null,
+          release_date: item.release_date || item.first_air_date || null,
+          vote_average: item.vote_average ?? null,
+        }));
       return json({ provider: "tmdb", page: payload.page || 1, total_results: payload.total_results || 0, results });
-    } catch (error) {
-      return json({ error: "catalog_unavailable", message: "Não foi possível consultar o catálogo no momento." }, 502);
     }
+
+    const tvRoute = url.pathname.match(/^\/api\/tv\/(\d+)(?:\/season\/(\d+))?$/);
+    if (tvRoute) {
+      const [, showId, seasonNumber] = tvRoute;
+      const path = seasonNumber ? `tv/${showId}/season/${seasonNumber}` : `tv/${showId}`;
+      return tmdbRequest(path, env, { language: "pt-BR" });
+    }
+
+    return json({ error: "not_found" }, 404);
   },
 };

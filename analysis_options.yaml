@@ -5,6 +5,9 @@ analyzer:
     # Flutter 3.50 marks the Material library as deprecated during its
     # ongoing package split; this is informational and not an app defect.
     deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
 
 linter:
   rules:

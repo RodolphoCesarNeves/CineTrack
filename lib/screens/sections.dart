@@ -24,7 +24,7 @@ class WatchScreen extends StatelessWidget {
             if (state.isLoadingSeasons(item.id))
               const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())
             else if (item.seasons.isEmpty)
-              const ListTile(title: Text('Temporadas indisponíveis. Configure a chave TMDB para carregar episódios.'))
+              const ListTile(title: Text('Temporadas indisponíveis. Verifique a conexão com o catálogo.'))
             else
               ...item.seasons.map((season) => ExpansionTile(
                 title: Text(season.name),
@@ -119,6 +119,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               Text(item.title, style: Theme.of(sheetContext).textTheme.headlineSmall),
               const SizedBox(height: 8),
               Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}'),
+              if (item.rating != null) ...[
+                const SizedBox(height: 8),
+                Text('Avaliação TMDB: ${item.rating!.toStringAsFixed(1)}/10'),
+              ],
               const SizedBox(height: 16),
               Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
               const SizedBox(height: 20),
@@ -187,7 +191,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           const _SectionTitle('Resultados'),
           ...state.searchResults.map((item) => MediaTile(
             title: item.title,
-            subtitle: '${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}',
+            subtitle: '${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}${item.rating == null ? '' : ' • ${item.rating!.toStringAsFixed(1)}/10'}',
             onTap: () => _showDetails(item),
             trailing: IconButton(
               tooltip: 'Adicionar à biblioteca',
@@ -362,31 +366,23 @@ class ProfileScreen extends StatelessWidget {
 }
 
 Future<void> _showApiSettings(BuildContext context) async {
-  final tmdb = TextEditingController();
   final trakt = TextEditingController();
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Chaves de API'),
+      title: const Text('Integrações de catálogo'),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              controller: tmdb,
-              obscureText: true,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'TMDB API key', helperText: 'Principal catálogo. Deixe em branco para manter a chave atual.'),
-            ),
-            TextField(
               controller: trakt,
-              obscureText: true,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Alternativa ao TMDB. Deixe em branco para manter a chave atual.'),
+              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Identificador público do app para a busca alternativa.'),
             ),
             const SizedBox(height: 8),
-            const Text('As chaves são armazenadas no armazenamento seguro do Android e não entram no backup.'),
+            const Text('A busca principal usa o Worker do CineTrack. A conexão da conta Trakt usará OAuth PKCE quando o callback do app estiver configurado.'),
           ],
         ),
       ),
@@ -396,7 +392,6 @@ Future<void> _showApiSettings(BuildContext context) async {
           onPressed: () async {
             try {
               await context.read<AppState>().saveApiCredentials(
-                tmdbKey: tmdb.text,
                 traktClientId: trakt.text,
               );
               if (dialogContext.mounted) Navigator.pop(dialogContext);
@@ -418,7 +413,6 @@ Future<void> _showApiSettings(BuildContext context) async {
       ],
     ),
   );
-  tmdb.dispose();
   trakt.dispose();
 }
 

@@ -5,32 +5,35 @@ import '../services/media_api_client.dart';
 /// Cascading catalogue search. YouTube is deliberately excluded from catalogue
 /// fallback: it is a video/trailer provider, not a source of canonical media.
 class MediaRepository {
+  static const defaultWorkerBaseUrl = 'https://cinetrack.meujardim-ai.workers.dev';
+
   MediaRepository({
     required this.client,
-    this.tmdbKey = '',
     this.traktClientId = '',
+    this.workerBaseUrl = defaultWorkerBaseUrl,
   });
 
   final MediaApiClient client;
-  final String tmdbKey;
   final String traktClientId;
+  final String workerBaseUrl;
 
   Future<Map<String, dynamic>?> search(String query, {String type = 'multi'}) async {
     final term = query.trim();
     if (term.isEmpty) return null;
 
-    if (tmdbKey.isNotEmpty) {
-      final data = await client.getJson(
-        'https://api.themoviedb.org/3/search/$type',
-        query: {
-          'api_key': tmdbKey,
-          'query': term,
-          'language': 'pt-BR',
-          'region': 'BR',
-          'include_adult': false,
-        },
+    String? failure;
+    try {
+      final tmdbType = switch (type) {
+        'series' || 'show' => 'tv',
+        _ => type,
+      };
+      final data = await client.getJsonStrict(
+        '$workerBaseUrl/api/search',
+        query: {'q': term, 'type': tmdbType},
       );
-      if (_has(data, 'results')) return _tag(data!, 'tmdb');
+      if (_has(data, 'results')) return _tag(data, 'tmdb');
+    } on MediaApiException catch (error) {
+      failure = error.failure.name;
     }
 
     if (traktClientId.isNotEmpty) {
@@ -55,15 +58,14 @@ class MediaRepository {
       final rows = _asList(data?['results']) ?? _asList(data?['items']);
       if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'tvmaze');
     }
-    return null;
+    return failure == null ? null : {'_error': failure};
   }
 
   Future<List<Season>> fetchSeasons(String mediaId) async {
-    if (tmdbKey.isEmpty || !mediaId.startsWith('tmdb:')) return const [];
+    if (!mediaId.startsWith('tmdb:')) return const [];
     final showId = mediaId.substring(5);
     final details = await client.getJson(
-      'https://api.themoviedb.org/3/tv/$showId',
-      query: {'api_key': tmdbKey, 'language': 'pt-BR'},
+      '$workerBaseUrl/api/tv/$showId',
     );
     final rows = details?['seasons'];
     if (rows is! List) return const [];
@@ -75,8 +77,7 @@ class MediaRepository {
       final id = row['id'];
       if (number == null || id == null || number == 0) continue;
       final data = await client.getJson(
-        'https://api.themoviedb.org/3/tv/$showId/season/$number',
-        query: {'api_key': tmdbKey, 'language': 'pt-BR'},
+        '$workerBaseUrl/api/tv/$showId/season/$number',
       );
       final episodeRows = data?['episodes'];
       final episodes = <Episode>[];
@@ -131,14 +132,18 @@ class MediaRepository {
   }
 
   MediaItem? _fromTmdb(Map<String, dynamic> row, String? requestedType) {
-    final mediaType = row['media_type']?.toString();
+    final mediaType = row['media_type']?.toString() ?? switch (row['type']?.toString()) {
+      'movie' => 'movie',
+      'tv' || 'series' || 'show' => 'tv',
+      _ => null,
+    };
     final isMovie = mediaType == 'movie' || (mediaType == null && requestedType == 'movie');
     final isSeries = mediaType == 'tv' || (mediaType == null && (requestedType == 'tv' || requestedType == 'series' || requestedType == 'show'));
     if (!isMovie && !isSeries) return null;
     final id = row['id'];
-    final title = (isMovie ? row['title'] : row['name'])?.toString();
+    final title = (row['title'] ?? (isMovie ? row['title'] : row['name']))?.toString();
     if (id == null || title == null || title.trim().isEmpty) return null;
-    final date = (isMovie ? row['release_date'] : row['first_air_date'])?.toString();
+    final date = (row['release_date'] ?? (isMovie ? row['release_date'] : row['first_air_date']))?.toString();
     return MediaItem(
       id: 'tmdb:$id',
       title: title.trim(),
@@ -147,6 +152,7 @@ class MediaRepository {
       posterUrl: _tmdbImage(row['poster_path']),
       backdropUrl: _tmdbImage(row['backdrop_path']),
       year: _year(date),
+      rating: (row['vote_average'] as num?)?.toDouble(),
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dio/dio.dart';
 import 'package:cinetrack/models/media_item.dart';
 import 'package:cinetrack/repositories/media_repository.dart';
 import 'package:cinetrack/services/media_api_client.dart';
@@ -18,6 +19,7 @@ void main() {
             'overview': 'Sinopse',
             'release_date': '2024-05-01',
             'poster_path': '/poster.jpg',
+            'vote_average': 7.8,
           },
           {
             'id': 202,
@@ -32,8 +34,32 @@ void main() {
       expect(items[0].type, MediaType.movie);
       expect(items[0].year, 2024);
       expect(items[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
+      expect(items[0].rating, 7.8);
       expect(items[1].type, MediaType.series);
       expect(items[1].title, 'Série de teste');
+    });
+
+    test('normalizes the Worker catalogue response shape', () {
+      final items = repository.normalizeResults({
+        '_source': 'tmdb',
+        'results': [
+          {
+            'id': '603',
+            'type': 'movie',
+            'title': 'Matrix',
+            'overview': 'Sinopse',
+            'release_date': '1999-03-31',
+            'poster_path': '/matrix.jpg',
+            'vote_average': 8.2,
+          },
+        ],
+      });
+      expect(items.single.id, 'tmdb:603');
+      expect(items.single.title, 'Matrix');
+      expect(items.single.overview, 'Sinopse');
+      expect(items.single.year, 1999);
+      expect(items.single.posterUrl, 'https://image.tmdb.org/t/p/w500/matrix.jpg');
+      expect(items.single.rating, 8.2);
     });
 
     test('normalizes Trakt wrapped movie/show records', () {
@@ -89,5 +115,34 @@ void main() {
       });
       expect(items, isEmpty);
     });
+  });
+
+  test('catalog search calls the configured Worker without a TMDB credential', () async {
+    final dio = Dio();
+    RequestOptions? captured;
+    dio.interceptors.add(InterceptorsWrapper(
+      onRequest: (options, handler) {
+        captured = options;
+        handler.resolve(Response(
+          requestOptions: options,
+          data: {
+            'provider': 'tmdb',
+            'results': [
+              {'id': '603', 'type': 'movie', 'title': 'Matrix'},
+            ],
+          },
+        ));
+      },
+    ));
+    final repository = MediaRepository(client: MediaApiClient(dio: dio));
+
+    final response = await repository.search('matrix', type: 'movie');
+
+    expect(captured?.uri.host, 'cinetrack.meujardim-ai.workers.dev');
+    expect(captured?.uri.path, '/api/search');
+    expect(captured?.queryParameters['q'], 'matrix');
+    expect(captured?.queryParameters['type'], 'movie');
+    expect(captured?.headers.containsKey('Authorization'), isFalse);
+    expect(repository.normalizeResults(response!).single.id, 'tmdb:603');
   });
 }
