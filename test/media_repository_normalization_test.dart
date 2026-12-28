@@ -72,7 +72,7 @@ void main() {
       });
       expect(items, hasLength(2));
       expect(items[0].type, MediaType.movie);
-      expect(items[0].id, 'trakt:8');
+      expect(items[0].id, 'tmdb:8');
       expect(items[1].type, MediaType.series);
     });
 
