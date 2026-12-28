@@ -3,7 +3,7 @@ on:
   push:
     branches: [ main, develop, 'feature/**', 'fix/**' ]
   pull_request:
-    branches: [ main, 'fix/cloudflare-worker-name' ]
+    branches: [ main, 'fix/cloudflare-worker-name', 'fix/catalog-episodes-popcorn-icon' ]
   workflow_dispatch:
 concurrency:
   group: cinetrack-${{ github.workflow }}-${{ github.ref }}
