@@ -80,7 +80,7 @@ Marcar como assistido/favorito/pendente. Somar duração uma única vez quando a
 Guardar estrelas (1–5), reação e nota pessoal localmente. Listas permitem criar, renomear, ordenar e excluir coleções. Remover um item de uma lista não apaga o título da biblioteca.
 
 ### Estatísticas
-Derivar total de episódios, filmes e duração a partir dos registros assistidos. Durações desconhecidas devem ser identificadas como indisponíveis, não silenciosamente tratadas como zero.
+O perfil calcula localmente títulos na biblioteca, filmes assistidos, séries concluídas, episódios assistidos, favoritos e progresso geral das séries. O tempo assistido soma apenas durações conhecidas de filmes assistidos e episódios marcados como vistos; quando não há metadados de duração, a interface exibe “Indisponível” em vez de assumir zero.
 
 ## APIs e fallback
 Ordem definida:
@@ -193,7 +193,7 @@ O workflow Android deve configurar Java/Flutter, instalar dependências, validar
 - [x] Busca no Explorar com normalização TMDB/Trakt/TVMaze, estados de carregamento/erro/vazio e detalhes básicos do título.
 - [x] Temporadas e episódios individuais com progresso por episódio (TMDB), marcação individual e por temporada com persistência local.
 - [ ] Filmes, avaliações, reações e listas.
-- [ ] Estatísticas.
+- [x] Estatísticas locais no perfil: filmes assistidos, séries concluídas, episódios, favoritos, progresso e duração conhecida (com testes unitários).
 - [x] Backup JSON versão 2, exportação/compartilhamento, importação com vínculo persistente gerenciado pelo app, merge bidirecional e tombstones (testes/CI em validação).
 - [ ] Integração SAF testada em Android real.
 - [ ] Polimento e APK release validado.
