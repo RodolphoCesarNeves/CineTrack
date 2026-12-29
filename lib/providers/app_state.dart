@@ -379,9 +379,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> rateMedia(String id, int rating) {
-    if (rating < 1 || rating > 5) return Future.value();
-    return _replace(id, (item) => item.copyWith(personalRating: rating));
+  Future<void> rateMedia(String id, int rating) async {
+    if (rating < 1 || rating > 5) return;
+    if (!_items.any((item) => item.id == id)) {
+      final result = searchResults.where((item) => item.id == id);
+      if (result.isEmpty) return;
+      await addMedia(result.first);
+    }
+    await _replace(id, (item) => item.copyWith(personalRating: rating));
   }
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
