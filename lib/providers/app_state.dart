@@ -119,9 +119,10 @@ class AppState extends ChangeNotifier {
   final Set<String> _loadingSeasonIds = {};
 
   Future<void> loadSeasons(String mediaId) async {
-    var item = _items.where((entry) => entry.id == mediaId).firstOrNull;
-    final fromSearch = item == null;
-    item ??= searchResults.where((entry) => entry.id == mediaId).firstOrNull;
+    final savedItems = _items.where((entry) => entry.id == mediaId);
+    final fromSearch = savedItems.isEmpty;
+    final searchItems = searchResults.where((entry) => entry.id == mediaId);
+    final item = fromSearch ? (searchItems.isEmpty ? null : searchItems.first) : savedItems.first;
     if (item == null || item.type != MediaType.series || item.seasons.isNotEmpty ||
         _loadingSeasonIds.contains(mediaId)) return;
     _loadingSeasonIds.add(mediaId);
