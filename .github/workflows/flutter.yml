@@ -1,7 +1,7 @@
 name: Flutter CI
 on:
   push:
-    branches: [ main, develop, 'feature/**', 'fix/**' ]
+    branches: [ main, develop, 'feature/**', 'fix/**', 'integration/**' ]
   pull_request:
     branches: [ main, 'fix/cloudflare-worker-name' ]
   workflow_dispatch:
