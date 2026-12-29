@@ -17,6 +17,15 @@ class Episode {
   final int? runtimeMinutes;
   final bool isWatched;
 
+  bool get isReleased {
+    final value = airDate;
+    if (value == null || value.isEmpty) return false;
+    final date = DateTime.tryParse(value);
+    if (date == null) return false;
+    final today = DateTime.now();
+    return !date.isAfter(DateTime(today.year, today.month, today.day));
+  }
+
   Episode copyWith({bool? isWatched}) => Episode(
     id: id, number: number, name: name, overview: overview,
     airDate: airDate, runtimeMinutes: runtimeMinutes,
