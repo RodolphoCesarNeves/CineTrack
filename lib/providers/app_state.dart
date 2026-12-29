@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/media_item.dart';
+import '../models/season_episode.dart';
 import '../data/app_data_store.dart';
 import '../repositories/media_repository.dart';
 import '../services/api_credentials_store.dart';
@@ -113,6 +114,8 @@ class AppState extends ChangeNotifier {
   }
 
   bool isLoadingSeasons(String id) => _loadingSeasonIds.contains(id);
+  String? seasonsErrorFor(String id) => _seasonErrors[id];
+  final Map<String, String> _seasonErrors = {};
   final Set<String> _loadingSeasonIds = {};
 
   Future<void> loadSeasons(String mediaId) async {
@@ -122,6 +125,7 @@ class AppState extends ChangeNotifier {
     _loadingSeasonIds.add(mediaId);
     notifyListeners();
     try {
+      _seasonErrors.remove(mediaId);
       var repository = _mediaRepository;
       if (repository == null) {
         final trakt = await _credentialsStore.read(_traktKey) ?? '';
@@ -133,17 +137,30 @@ class AppState extends ChangeNotifier {
       if (current >= 0 && seasons.isNotEmpty) {
         _items[current] = _items[current].copyWith(seasons: seasons, updatedAt: DateTime.now().toUtc());
         await _persist();
+      } else if (current >= 0) {
+        _seasonErrors[mediaId] = 'Temporadas indisponíveis para este título.';
       }
+    } catch (_) {
+      _seasonErrors[mediaId] = 'Não foi possível carregar as temporadas. Verifique a conexão e tente novamente.';
     } finally {
       _loadingSeasonIds.remove(mediaId);
       notifyListeners();
     }
   }
 
+  bool isEpisodeReleased(Episode episode, {DateTime? now}) {
+    final date = DateTime.tryParse(episode.airDate ?? '');
+    if (date == null) return false;
+    final today = now ?? DateTime.now();
+    return !date.isAfter(DateTime(today.year, today.month, today.day));
+  }
+
   Future<void> toggleEpisodeWatched(String mediaId, String seasonId, String episodeId) async {
     final index = _items.indexWhere((item) => item.id == mediaId);
     if (index < 0) return;
     final item = _items[index];
+    final targetEpisode = item.seasons.expand((season) => season.episodes).where((episode) => episode.id == episodeId).firstOrNull;
+    if (targetEpisode == null || !isEpisodeReleased(targetEpisode)) return;
     final seasons = item.seasons.map((season) {
       if (season.id != seasonId) return season;
       return season.copyWith(episodes: season.episodes.map((episode) =>
@@ -161,7 +178,23 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     final item = _items[index];
     final seasons = item.seasons.map((season) => season.id != seasonId ? season :
-      season.copyWith(episodes: season.episodes.map((episode) => episode.copyWith(isWatched: watched)).toList())).toList();
+      season.copyWith(episodes: season.episodes.map((episode) =>
+        isEpisodeReleased(episode) ? episode.copyWith(isWatched: watched) : episode).toList())).toList();
+    final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
+    final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
+    _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> markSeriesWatched(String mediaId, bool watched) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0 || _items[index].type != MediaType.series) return;
+    final item = _items[index];
+    final seasons = item.seasons.map((season) => season.copyWith(
+      episodes: season.episodes.map((episode) =>
+        isEpisodeReleased(episode) ? episode.copyWith(isWatched: watched) : episode).toList(),
+    )).toList();
     final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
     final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
     _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
@@ -297,6 +330,31 @@ class AppState extends ChangeNotifier {
   Future<void> markNextEpisode(String id) => _replace(id, (e) => e.copyWith(
     watchedEpisodes: (e.watchedEpisodes + 1).clamp(0, e.totalEpisodes),
   ));
+
+  Future<void> favoriteMedia(MediaItem item) async {
+    final index = _items.indexWhere((existing) => existing.id == item.id);
+    if (index >= 0) {
+      await _replace(item.id, (existing) => existing.copyWith(isFavorite: true));
+      return;
+    }
+    await addMedia(item.copyWith(isFavorite: true));
+  }
+
+  Future<void> addMediaToList(MediaItem item, String listId) async {
+    if (!_items.any((existing) => existing.id == item.id)) await addMedia(item);
+    final listIndex = _userLists.indexWhere((list) => list['id'] == listId);
+    if (listIndex < 0) return;
+    final ids = List<String>.from(_userLists[listIndex]['item_ids'] as List);
+    if (ids.contains(item.id)) return;
+    ids.add(item.id);
+    _userLists[listIndex] = {
+      ..._userLists[listIndex],
+      'item_ids': ids,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    notifyListeners();
+    await _persistLists();
+  }
 
   Future<void> addMedia(MediaItem item) async {
     if (_items.any((existing) => existing.id == item.id)) return;
