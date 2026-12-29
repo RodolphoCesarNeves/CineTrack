@@ -18,6 +18,13 @@ jobs:
         with:
           node-version: '22'
       - run: npm test --prefix worker
+      - name: Smoke test deployed catalogue Worker
+        shell: bash
+        run: |
+          base_url="https://cinetrack.meujardim-ai.workers.dev"
+          curl --retry 3 --retry-delay 3 --retry-all-errors --fail --silent --show-error "$base_url/health"
+          response="$(curl --retry 2 --retry-delay 3 --retry-all-errors --fail --silent --show-error "$base_url/api/search?q=Matrix&type=movie")"
+          echo "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const data=JSON.parse(s);if(!Array.isArray(data.results)||data.results.length===0)process.exit(1);console.log("Catalog smoke test passed: "+data.results.length+" results via "+(data.provider||"provider"));});'
 
   analyze-test-build:
     runs-on: ubuntu-latest
