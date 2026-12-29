@@ -379,6 +379,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> rateMedia(String id, int rating) {
+    if (rating < 1 || rating > 5) return Future.value();
+    return _replace(id, (item) => item.copyWith(personalRating: rating));
+  }
+
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
   Future<void> toggleMovieWatched(String id) => _replace(id, (e) => e.copyWith(isWatched: !e.isWatched));
   Future<void> markNextEpisode(String id) => _replace(id, (e) => e.copyWith(
