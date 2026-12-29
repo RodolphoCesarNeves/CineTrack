@@ -642,54 +642,23 @@ class ProfileScreen extends StatelessWidget {
 }
 
 Future<void> _showApiSettings(BuildContext context) async {
-  final trakt = TextEditingController();
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Integrações de catálogo'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: trakt,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Identificador público do app para a busca alternativa.'),
-            ),
-            const SizedBox(height: 8),
-            const Text('A busca principal usa o Worker do CineTrack. A conexão da conta Trakt usará OAuth PKCE quando o callback do app estiver configurado.'),
-          ],
-        ),
+      title: const Text('Catálogo conectado'),
+      content: const Text(
+        'O CineTrack consulta o catálogo TMDB pelo Worker seguro do aplicativo. '
+        'As credenciais do provedor ficam no backend e não precisam ser preenchidas neste aparelho. '
+        'Quando uma fonte alternativa estiver habilitada no servidor, ela será utilizada automaticamente.',
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
         FilledButton(
-          onPressed: () async {
-            try {
-              await context.read<AppState>().saveApiCredentials(
-                traktClientId: trakt.text,
-              );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Chaves salvas com segurança.')),
-                );
-              }
-            } catch (_) {
-              if (dialogContext.mounted) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Não foi possível salvar as chaves.')),
-                );
-              }
-            }
-          },
-          child: const Text('Salvar'),
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Entendi'),
         ),
       ],
     ),
   );
-  trakt.dispose();
 }
 
 class _SectionTitle extends StatelessWidget {
