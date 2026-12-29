@@ -142,7 +142,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context)=>Consumer<AppState>(builder:(context,state,_){
     final results=_filtered(state.searchResults);
-    final genres=_genres.entries.where((e)=>_type=='multi'||(_type=='movie'?e.key<10000:e.key>=10000)).toList();
+    final genres=_genres.entries.toList();
     if(_genre!='all'&&!genres.any((e)=>e.key.toString()==_genre))_genre='all';
     return CustomScrollView(slivers:[
       SliverPadding(padding:const EdgeInsets.fromLTRB(16,16,16,8),sliver:SliverToBoxAdapter(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -154,7 +154,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         const SizedBox(height:10),
         Wrap(spacing:8,runSpacing:8,children:[
           _filter('Tipo',_type,const {'multi':'Todos','movie':'Filmes','tv':'Séries'},(v){setState(()=>_type=v);if(_controller.text.trim().isNotEmpty){_search();}else{context.read<AppState>().loadDiscover(type:v);}}),
-          _filter('Ano',_year,{'all':'Todos',for(var y=DateTime.now().year;y>=1980;y--) '$y':'$y'},(v)=>setState(()=>_year=v),width:105),
+          _filter('Ano',_year,{'all':'Todos',for(var y=DateTime.now().year;y>=1900;y--) '$y':'$y'},(v)=>setState(()=>_year=v),width:105),
           _filter('Gênero',_genre,{'all':'Todos',for(final g in genres) '${g.key}':g.value},(v)=>setState(()=>_genre=v),width:150),
           _filter('Nota mínima',_rating,const {'all':'Todas','5':'5+','6':'6+','7':'7+','8':'8+','9':'9+'},(v)=>setState(()=>_rating=v),width:130),
           _filter('Ordenar',_sort,const {'relevance':'Relevância','title':'Nome','year':'Lançamento','rating':'Avaliação'},(v)=>setState(()=>_sort=v),width:145),
