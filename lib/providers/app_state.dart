@@ -202,6 +202,32 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> loadDiscover({String type = 'multi'}) async {
+    if (isSearching) return;
+    isSearching = true;
+    searchError = null;
+    notifyListeners();
+    try {
+      var repository = _mediaRepository;
+      if (repository == null) {
+        final trakt = await _credentialsStore.read(_traktKey) ?? '';
+        repository = MediaRepository(client: MediaApiClient(), traktClientId: trakt);
+        _mediaRepository = repository;
+      }
+      final response = await repository.discover(type: type);
+      searchResults = response == null ? const [] : repository.normalizeResults(response, requestedType: type);
+      if (searchResults.isEmpty) {
+        searchError = 'Não foi possível carregar o catálogo agora. Confira a conexão e tente novamente.';
+      }
+    } catch (_) {
+      searchResults = const [];
+      searchError = 'O catálogo está temporariamente indisponível. Tente novamente.';
+    } finally {
+      isSearching = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> searchMedia(String query, {String type = 'multi'}) async {
     final term = query.trim();
     if (term.isEmpty) {
