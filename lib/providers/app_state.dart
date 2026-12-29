@@ -20,6 +20,8 @@ class AppState extends ChangeNotifier {
   }
 
   static const _themeKey = 'cinetrack.theme_mode.v1';
+  static const _accentKey = 'cinetrack.accent_color.v1';
+  static const defaultAccentColor = 0xFFE53935;
   static const _traktKey = 'cinetrack.api.trakt';
   static const _tombstonesKey = 'cinetrack.backup.tombstones.v1';
 
@@ -32,6 +34,7 @@ class AppState extends ChangeNotifier {
 
   late final Future<void> ready;
   ThemeMode themeMode = ThemeMode.dark;
+  int accentColorValue = defaultAccentColor;
   int selectedTab = 0;
   bool isLoading = true;
   String? persistenceError;
@@ -76,6 +79,7 @@ class AppState extends ChangeNotifier {
         ..addAll((jsonDecode(prefs.getString(_tombstonesKey) ?? '[]') as List)
             .whereType<Map>().map((row) => Map<String, dynamic>.from(row)));
       _linkedBackupPath = prefs.getString('cinetrack.backup.linked_path.v1');
+      accentColorValue = prefs.getInt(_accentKey) ?? defaultAccentColor;
       final savedTheme = prefs.getString(_themeKey);
       if (savedTheme == ThemeMode.light.name) themeMode = ThemeMode.light;
       if (savedTheme == ThemeMode.dark.name) themeMode = ThemeMode.dark;
@@ -232,6 +236,13 @@ class AppState extends ChangeNotifier {
       isSearching = false;
       notifyListeners();
     }
+  }
+
+  Future<void> setAccentColor(int value) async {
+    accentColorValue = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_accentKey, value);
   }
 
   Future<void> toggleTheme() async {
