@@ -55,8 +55,47 @@ test("search uses the Bearer token and returns safe catalogue fields", async () 
     backdrop_path: null,
     release_date: "1999-03-31",
     vote_average: 8.2,
+    genre_ids: [],
   });
   assert.equal(JSON.stringify(body).includes(env.TMDB_API_KEY), false);
+});
+
+test("search applies year, genre and Brazilian age certification through TMDB discover", async () => {
+  let upstreamUrl;
+  globalThis.fetch = async url => {
+    upstreamUrl = new URL(url);
+    return Response.json({ page: 1, total_results: 1, results: [{
+      id: 603,
+      title: "Matrix",
+      overview: "Sinopse",
+      poster_path: "/matrix.jpg",
+      release_date: "1999-03-31",
+      vote_average: 8.2,
+      genre_ids: [878],
+    }] });
+  };
+
+  const response = await call("/api/search?q=matrix&type=movie&year=1999&genre=878&certification=16");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(upstreamUrl.pathname, "/3/discover/movie");
+  assert.equal(upstreamUrl.searchParams.get("with_text_query"), "matrix");
+  assert.equal(upstreamUrl.searchParams.get("primary_release_year"), "1999");
+  assert.equal(upstreamUrl.searchParams.get("with_genres"), "878");
+  assert.equal(upstreamUrl.searchParams.get("certification_country"), "BR");
+  assert.equal(upstreamUrl.searchParams.get("certification"), "16");
+  assert.deepEqual(body.results[0].genre_ids, [878]);
+});
+
+test("multi search with filters queries both movie and TV catalogues", async () => {
+  const paths = [];
+  globalThis.fetch = async url => {
+    paths.push(new URL(url).pathname);
+    return Response.json({ results: [] });
+  };
+  const response = await call("/api/search?q=matrix&type=multi&year=1999");
+  assert.equal(response.status, 200);
+  assert.deepEqual(paths, ["/3/discover/movie", "/3/discover/tv"]);
 });
 
 test("TV detail and season routes are restricted to numeric IDs", async () => {
