@@ -118,6 +118,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _type='multi', _year='all', _genre='all', _sort='relevance', _rating='all';
   static const _genres=<int,String>{28:'Ação',12:'Aventura',16:'Animação',35:'Comédia',80:'Crime',99:'Documentário',18:'Drama',10751:'Família',14:'Fantasia',27:'Terror',9648:'Mistério',10749:'Romance',878:'Ficção científica',53:'Suspense',10759:'Ação e aventura',10765:'Ficção científica e fantasia'};
   @override
+  void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)context.read<AppState>().loadDiscover(type:_type);});}
+  @override
   void dispose(){_controller.dispose();super.dispose();}
   Future<void> _search() async {FocusScope.of(context).unfocus();await context.read<AppState>().searchMedia(_controller.text,type:_type);}
   List<MediaItem> _filtered(List<MediaItem> source){
@@ -151,7 +153,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           filled:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
         const SizedBox(height:10),
         Wrap(spacing:8,runSpacing:8,children:[
-          _filter('Tipo',_type,const {'multi':'Todos','movie':'Filmes','tv':'Séries'},(v){setState(()=>_type=v);if(_controller.text.trim().isNotEmpty)_search();}),
+          _filter('Tipo',_type,const {'multi':'Todos','movie':'Filmes','tv':'Séries'},(v){setState(()=>_type=v);if(_controller.text.trim().isNotEmpty){_search();}else{context.read<AppState>().loadDiscover(type:v);}}),
           _filter('Ano',_year,{'all':'Todos',for(var y=DateTime.now().year;y>=1980;y--) '$y':'$y'},(v)=>setState(()=>_year=v),width:105),
           _filter('Gênero',_genre,{'all':'Todos',for(final g in genres) '\${g.key}':g.value},(v)=>setState(()=>_genre=v),width:150),
           _filter('Nota mínima',_rating,const {'all':'Todas','5':'5+','6':'6+','7':'7+','8':'8+','9':'9+'},(v)=>setState(()=>_rating=v),width:130),
@@ -204,7 +206,7 @@ class _MediaDetailsSheet extends StatefulWidget{
 class _MediaDetailsSheetState extends State<_MediaDetailsSheet>{
   @override void initState(){super.initState();if(widget.item.type==MediaType.series)WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)context.read<AppState>().loadSeasons(widget.item.id);});}
   @override Widget build(BuildContext context)=>Consumer<AppState>(builder:(context,state,_){
-    final matches=state.items.where((e)=>e.id==widget.item.id);final item=matches.isEmpty?widget.item:matches.first;final series=item.type==MediaType.series;
+    final matches=state.items.where((e)=>e.id==widget.item.id);final searchMatches=state.searchResults.where((e)=>e.id==widget.item.id);final item=matches.isNotEmpty?matches.first:(searchMatches.isNotEmpty?searchMatches.first:widget.item);final series=item.type==MediaType.series;
     return DefaultTabController(length:series?2:1,child:SizedBox(height:MediaQuery.sizeOf(context).height*.88,child:Column(children:[
       Padding(padding:const EdgeInsets.all(16),child:Row(children:[
         ClipRRect(borderRadius:BorderRadius.circular(9),child:SizedBox(width:90,height:130,child:item.posterUrl==null?const ColoredBox(color:Colors.black12,child:Icon(Icons.movie)):
@@ -221,19 +223,26 @@ class _MediaDetailsSheetState extends State<_MediaDetailsSheet>{
         ])),
       ])),
       if(series)const TabBar(tabs:[Tab(text:'Sobre'),Tab(text:'Episódios')]),
-      Expanded(child:series?TabBarView(children:[_AboutMedia(item:item),_SeriesEpisodes(item:item,state:state)]):_AboutMedia(item:item)),
+      Expanded(child:series?TabBarView(children:[_AboutMedia(item:item,onRate:(rating)=>state.rateMedia(item.id,rating)),_SeriesEpisodes(item:item,state:state)]):_AboutMedia(item:item,onRate:(rating)=>state.rateMedia(item.id,rating))),
       SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:FilledButton.icon(
         onPressed:()async{await state.addMedia(item);if(context.mounted)Navigator.pop(context);},icon:const Icon(Icons.library_add),label:const Text('Adicionar à biblioteca')))),
     ])));
   });
 }
 class _AboutMedia extends StatelessWidget{
-  const _AboutMedia({required this.item});final MediaItem item;
+  const _AboutMedia({required this.item,required this.onRate});final MediaItem item;final ValueChanged<int> onRate;
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
     const Text('Sinopse',style:TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:6),Text(item.overview.isEmpty?'Sinopse indisponível.':item.overview),
     const SizedBox(height:16),const Text('Informações',style:TextStyle(fontWeight:FontWeight.bold)),
     Text('Nota TMDB: \${item.rating?.toStringAsFixed(1)??'Indisponível'} / 10'),
-    const Text('Nota IMDb: indisponível no provedor atual'),const Text('Nota pessoal: ainda não avaliado'),
+    const Text('Nota IMDb: indisponível no provedor atual'),
+    const SizedBox(height: 8),const Text('Sua avaliação',style:TextStyle(fontWeight:FontWeight.w600)),
+    Row(children:List.generate(5,(index)=>IconButton(
+      tooltip:'${index+1} estrela(s)',padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,
+      onPressed:()=>onRate(index+1),
+      icon:Icon(index<(item.personalRating??0)?Icons.star:Icons.star_border,color:Colors.amber),
+    ))),
+    Text(item.personalRating==null?'Ainda não avaliado':'Sua nota: ${item.personalRating}/5'),
     Text('Gêneros: \${item.genreIds.isEmpty?'Indisponíveis':item.genreIds.map(_genreLabel).join(', ')}'),
     Text('Ano de lançamento: \${item.year??'Indisponível'}'),
   ]);
