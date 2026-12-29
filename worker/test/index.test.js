@@ -150,3 +150,27 @@ test("does not call Trakt when its server-side Client ID is not configured", asy
   assert.equal((await response.json()).results.length, 0);
   assert.equal(calls, 1);
 });
+
+
+test("discover returns trending movies and series with genres and poster metadata", async () => {
+  globalThis.fetch = async url => {
+    assert.equal(new URL(url).pathname, "/3/trending/all/week");
+    return Response.json({ results: [
+      { id: 1, media_type: "movie", title: "Filme", poster_path: "/film.jpg", genre_ids: [28], vote_average: 8 },
+      { id: 2, media_type: "tv", name: "Série", poster_path: "/show.jpg", genre_ids: [18], vote_average: 9 },
+      { id: 3, media_type: "person", name: "Pessoa" },
+    ] });
+  };
+  const response = await call("/api/discover?type=multi");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.provider, "tmdb");
+  assert.equal(body.results.length, 2);
+  assert.deepEqual(body.results[0].genre_ids, [28]);
+  assert.equal(body.results[1].type, "tv");
+});
+
+test("discover validates requested media type before contacting providers", async () => {
+  globalThis.fetch = () => assert.fail("invalid type must not call TMDB");
+  assert.equal((await call("/api/discover?type=person")).status, 400);
+});
