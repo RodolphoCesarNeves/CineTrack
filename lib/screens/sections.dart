@@ -194,7 +194,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Future<void> _showDetails(MediaItem item) async {
-    final state = context.read<AppState>();
     await _ensureInLibrary(item);
     if (!mounted) return;
     await showModalBottomSheet<void>(
