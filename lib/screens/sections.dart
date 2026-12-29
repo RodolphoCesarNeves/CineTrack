@@ -8,16 +8,20 @@ import 'home_shell.dart';
 class WatchScreen extends StatelessWidget {
   const WatchScreen({super.key});
   @override
-  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) => ListView(
+  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
+    final orderedSeries = [...state.series]..sort((a, b) => (b.isFavorite ? 1 : 0).compareTo(a.isFavorite ? 1 : 0));
+    return ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const Text('CineTrack', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+      const Text('TV Shows', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Text('Suas séries favoritas e acompanhadas aparecem aqui.'),
       const SizedBox(height: 20),
       const _SectionTitle('Próximos episódios'),
-      ...state.series.map((item) => Card(
+      ...orderedSeries.map((item) => Card(
         child: ExpansionTile(
           key: ValueKey('series-${item.id}'),
-          title: Text(item.title),
+          title: Row(children: [Expanded(child: Text(item.title)), if (item.isFavorite) const Icon(Icons.favorite, color: Colors.pinkAccent, size: 16)]),
           subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
           onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
           children: [
@@ -36,12 +40,18 @@ class WatchScreen extends StatelessWidget {
                   onPressed: season.episodes.isEmpty ? null : () => state.markSeasonWatched(
                     item.id, season.id, season.watchedCount != season.episodes.length),
                 ),
-                children: season.episodes.map((episode) => CheckboxListTile(
-                  value: episode.isWatched,
-                  title: Text('E${episode.number}: ${episode.name}'),
-                  subtitle: episode.airDate == null ? null : Text(episode.airDate!),
-                  onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
-                )).toList(),
+                children: season.episodes.map((episode) => episode.isReleased
+                  ? CheckboxListTile(
+                      value: episode.isWatched,
+                      title: Text('E${episode.number}: ${episode.name}'),
+                      subtitle: episode.airDate == null ? null : Text(episode.airDate!),
+                      onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
+                    )
+                  : ListTile(
+                      title: Text('E${episode.number}: ${episode.name}'),
+                      subtitle: Text(episode.airDate == null ? 'Data de lançamento indisponível' : 'Lançamento: ${episode.airDate}'),
+                      trailing: const Chip(label: Text('Não lançado')),
+                    )).toList(),
               )),
           ],
         ),
@@ -53,7 +63,8 @@ class WatchScreen extends StatelessWidget {
       else
         ...state.series.where((item) => item.watchedEpisodes == 0).map((item) => MediaTile(title: item.title, subtitle: 'Ainda não iniciada')),
     ],
-  ));
+  );
+  });
 }
 
 class MoviesScreen extends StatelessWidget {
