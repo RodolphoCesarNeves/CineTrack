@@ -54,7 +54,7 @@ export default {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
 
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "cinetrack" });
+      return json({ status: "ok", service: "cinetrack", providers: { tmdb: Boolean(env.TMDB_API_KEY) } });
     }
     if (url.pathname === "/api/search") {
       const query = (url.searchParams.get("q") || "").trim();
