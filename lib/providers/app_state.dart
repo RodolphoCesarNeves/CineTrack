@@ -119,9 +119,11 @@ class AppState extends ChangeNotifier {
   final Set<String> _loadingSeasonIds = {};
 
   Future<void> loadSeasons(String mediaId) async {
-    final index = _items.indexWhere((item) => item.id == mediaId);
-    if (index < 0 || _items[index].type != MediaType.series ||
-        _items[index].seasons.isNotEmpty || _loadingSeasonIds.contains(mediaId)) return;
+    var item = _items.where((entry) => entry.id == mediaId).firstOrNull;
+    final fromSearch = item == null;
+    item ??= searchResults.where((entry) => entry.id == mediaId).firstOrNull;
+    if (item == null || item.type != MediaType.series || item.seasons.isNotEmpty ||
+        _loadingSeasonIds.contains(mediaId)) return;
     _loadingSeasonIds.add(mediaId);
     notifyListeners();
     try {
@@ -133,11 +135,18 @@ class AppState extends ChangeNotifier {
         _mediaRepository = repository;
       }
       final seasons = await repository.fetchSeasons(mediaId);
-      final current = _items.indexWhere((item) => item.id == mediaId);
-      if (current >= 0 && seasons.isNotEmpty) {
-        _items[current] = _items[current].copyWith(seasons: seasons, updatedAt: DateTime.now().toUtc());
-        await _persist();
-      } else if (current >= 0) {
+      if (seasons.isNotEmpty) {
+        final updated = item.copyWith(seasons: seasons, updatedAt: DateTime.now().toUtc());
+        if (fromSearch) {
+          searchResults = searchResults.map((entry) => entry.id == mediaId ? updated : entry).toList();
+        } else {
+          final current = _items.indexWhere((entry) => entry.id == mediaId);
+          if (current >= 0) {
+            _items[current] = updated;
+            await _persist();
+          }
+        }
+      } else {
         _seasonErrors[mediaId] = 'Temporadas indisponíveis para este título.';
       }
     } catch (_) {
@@ -156,7 +165,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> toggleEpisodeWatched(String mediaId, String seasonId, String episodeId) async {
-    final index = _items.indexWhere((item) => item.id == mediaId);
+    var index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) {
+      final fromSearch = searchResults.where((item) => item.id == mediaId);
+      if (fromSearch.isEmpty) return;
+      await addMedia(fromSearch.first);
+      index = _items.indexWhere((item) => item.id == mediaId);
+    }
     if (index < 0) return;
     final item = _items[index];
     final matchingEpisodes = item.seasons.expand((season) => season.episodes).where((episode) => episode.id == episodeId);
@@ -174,7 +189,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> markSeasonWatched(String mediaId, String seasonId, bool watched) async {
-    final index = _items.indexWhere((item) => item.id == mediaId);
+    var index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) {
+      final fromSearch = searchResults.where((item) => item.id == mediaId);
+      if (fromSearch.isEmpty) return;
+      await addMedia(fromSearch.first);
+      index = _items.indexWhere((item) => item.id == mediaId);
+    }
     if (index < 0) return;
     final item = _items[index];
     final seasons = item.seasons.map((season) => season.id != seasonId ? season :
@@ -188,7 +209,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> markSeriesWatched(String mediaId, bool watched) async {
-    final index = _items.indexWhere((item) => item.id == mediaId);
+    var index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) {
+      final fromSearch = searchResults.where((item) => item.id == mediaId);
+      if (fromSearch.isEmpty) return;
+      await addMedia(fromSearch.first);
+      index = _items.indexWhere((item) => item.id == mediaId);
+    }
     if (index < 0 || _items[index].type != MediaType.series) return;
     final item = _items[index];
     final seasons = item.seasons.map((season) => season.copyWith(
