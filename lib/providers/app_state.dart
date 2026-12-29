@@ -161,7 +161,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     final item = _items[index];
     final seasons = item.seasons.map((season) => season.id != seasonId ? season :
-      season.copyWith(episodes: season.episodes.map((episode) => episode.copyWith(isWatched: watched)).toList())).toList();
+      season.copyWith(episodes: season.episodes.map((episode) => episode.isReleased ? episode.copyWith(isWatched: watched) : episode).toList())).toList();
     final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
     final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
     _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
@@ -169,7 +169,27 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> searchMedia(String query, {String type = 'multi'}) async {
+  Future<void> markSeriesWatched(String mediaId, bool watched) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) return;
+    final item = _items[index];
+    final seasons = item.seasons.map((season) => season.copyWith(
+      episodes: season.episodes.map((episode) =>
+        episode.isReleased ? episode.copyWith(isWatched: watched) : episode).toList(),
+    )).toList();
+    final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
+    final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
+    _items[index] = item.copyWith(
+      seasons: seasons,
+      watchedEpisodes: watchedCount,
+      totalEpisodes: total,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> searchMedia(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
     final term = query.trim();
     if (term.isEmpty) {
       searchResults = const [];
@@ -190,7 +210,7 @@ class AppState extends ChangeNotifier {
         );
         _mediaRepository = repository;
       }
-      final response = await repository.search(term, type: type);
+      final response = await repository.search(term, type: type, year: year, genreId: genreId, certification: certification);
       searchResults = response == null
           ? const []
           : repository.normalizeResults(response, requestedType: type);
