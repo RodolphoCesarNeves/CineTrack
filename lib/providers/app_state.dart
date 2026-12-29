@@ -159,8 +159,8 @@ class AppState extends ChangeNotifier {
     final index = _items.indexWhere((item) => item.id == mediaId);
     if (index < 0) return;
     final item = _items[index];
-    final targetEpisode = item.seasons.expand((season) => season.episodes).where((episode) => episode.id == episodeId).firstOrNull;
-    if (targetEpisode == null || !isEpisodeReleased(targetEpisode)) return;
+    final matchingEpisodes = item.seasons.expand((season) => season.episodes).where((episode) => episode.id == episodeId);
+    if (matchingEpisodes.isEmpty || !isEpisodeReleased(matchingEpisodes.first)) return;
     final seasons = item.seasons.map((season) {
       if (season.id != seasonId) return season;
       return season.copyWith(episodes: season.episodes.map((episode) =>
