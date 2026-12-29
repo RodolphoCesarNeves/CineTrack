@@ -17,7 +17,7 @@ class MediaRepository {
   final String traktClientId;
   final String workerBaseUrl;
 
-  Future<Map<String, dynamic>?> search(String query, {String type = 'multi'}) async {
+  Future<Map<String, dynamic>?> search(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
     final term = query.trim();
     if (term.isEmpty) return null;
 
@@ -29,7 +29,13 @@ class MediaRepository {
       };
       final data = await client.getJsonStrict(
         '$workerBaseUrl/api/search',
-        query: {'q': term, 'type': tmdbType},
+        query: {
+          'q': term,
+          'type': tmdbType,
+          if (year != null) 'year': year,
+          if (genreId != null) 'genre': genreId,
+          if (certification != null && certification != 'Todos') 'certification': certification,
+        },
       );
       if (_has(data, 'results')) return _tag(data, 'tmdb');
     } on MediaApiException catch (error) {
@@ -153,6 +159,7 @@ class MediaRepository {
       backdropUrl: _tmdbImage(row['backdrop_path']),
       year: _year(date),
       rating: (row['vote_average'] as num?)?.toDouble(),
+      genreIds: (row['genre_ids'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
     );
   }
 
