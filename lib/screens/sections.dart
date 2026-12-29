@@ -309,7 +309,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  String _genreName(int id) => _genres.entries.where((entry) => entry.value == id).map((entry) => entry.key).firstOrNull ?? 'Outro';
+  String _genreName(int id) {
+    for (final entry in _genres.entries) {
+      if (entry.value == id) return entry.key;
+    }
+    return 'Outro';
+  }
 
   List<MediaItem> _sorted(List<MediaItem> items) {
     final result = [...items];
@@ -429,7 +434,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Pesquise para encontrar filmes e séries.')))
           else
             LayoutBuilder(builder: (context, constraints) {
-              final columns = (constraints.maxWidth / 145).floor().clamp(2, 6);
+              final columns = (constraints.maxWidth / 145).floor().clamp(2, 6).toInt();
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -442,7 +447,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
                 itemBuilder: (context, index) {
                   final item = results[index];
-                  final saved = state.items.where((entry) => entry.id == item.id).firstOrNull;
+                  final matches = state.items.where((entry) => entry.id == item.id).toList(growable: false);
+                  final saved = matches.isEmpty ? null : matches.first;
                   return InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => _showDetails(item),
