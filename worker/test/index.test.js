@@ -113,3 +113,40 @@ test("network and timeout failures have distinct safe responses", async () => {
   assert.equal(response.status, 504);
   assert.deepEqual(await response.json(), { error: "upstream_timeout", provider: "tmdb" });
 });
+
+
+test("falls back to Trakt server-side when TMDB returns an empty catalogue", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const parsed = new URL(url);
+    calls.push({ url: parsed, headers: init.headers });
+    if (parsed.hostname === "api.themoviedb.org") return Response.json({ page: 1, total_results: 0, results: [] });
+    return Response.json([{
+      type: "show",
+      show: { title: "Breaking Bad", year: 2008, ids: { tmdb: 1396, trakt: 1 }, overview: "Drama" },
+    }]);
+  };
+  const response = await call("/api/search?q=breaking%20bad&type=tv", {
+    ...env,
+    TRAKT_CLIENT_ID: "public-trakt-client-id",
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.provider, "trakt");
+  assert.equal(body.results[0].show.title, "Breaking Bad");
+  assert.equal(calls[1].url.hostname, "api.trakt.tv");
+  assert.equal(calls[1].headers["trakt-api-key"], "public-trakt-client-id");
+  assert.equal(JSON.stringify(body).includes("public-trakt-client-id"), false);
+});
+
+test("does not call Trakt when its server-side Client ID is not configured", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json({ page: 1, total_results: 0, results: [] });
+  };
+  const response = await call("/api/search?q=unknown%20title&type=movie", env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).results.length, 0);
+  assert.equal(calls, 1);
+});
