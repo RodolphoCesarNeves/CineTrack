@@ -146,7 +146,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if(_genre!='all'&&!genres.any((e)=>e.key.toString()==_genre))_genre='all';
     return CustomScrollView(slivers:[
       SliverPadding(padding:const EdgeInsets.fromLTRB(16,16,16,8),sliver:SliverToBoxAdapter(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[const Expanded(child:_SectionTitle('Explorar')),Text('\${results.length} títulos')]),
+        Row(children:[const Expanded(child:_SectionTitle('Explorar')),Text('${results.length} títulos')]),
         TextField(controller:_controller,textInputAction:TextInputAction.search,onSubmitted:(_)=>_search(),decoration:InputDecoration(
           hintText:'Buscar filmes e séries',prefixIcon:const Icon(Icons.search),
           suffixIcon:IconButton(tooltip:'Pesquisar',onPressed:state.isSearching?null:_search,icon:const Icon(Icons.search)),
@@ -155,7 +155,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         Wrap(spacing:8,runSpacing:8,children:[
           _filter('Tipo',_type,const {'multi':'Todos','movie':'Filmes','tv':'Séries'},(v){setState(()=>_type=v);if(_controller.text.trim().isNotEmpty){_search();}else{context.read<AppState>().loadDiscover(type:v);}}),
           _filter('Ano',_year,{'all':'Todos',for(var y=DateTime.now().year;y>=1980;y--) '$y':'$y'},(v)=>setState(()=>_year=v),width:105),
-          _filter('Gênero',_genre,{'all':'Todos',for(final g in genres) '\${g.key}':g.value},(v)=>setState(()=>_genre=v),width:150),
+          _filter('Gênero',_genre,{'all':'Todos',for(final g in genres) '${g.key}':g.value},(v)=>setState(()=>_genre=v),width:150),
           _filter('Nota mínima',_rating,const {'all':'Todas','5':'5+','6':'6+','7':'7+','8':'8+','9':'9+'},(v)=>setState(()=>_rating=v),width:130),
           _filter('Ordenar',_sort,const {'relevance':'Relevância','title':'Nome','year':'Lançamento','rating':'Avaliação'},(v)=>setState(()=>_sort=v),width:145),
         ]),
@@ -189,7 +189,7 @@ class _ExplorePosterCard extends StatelessWidget{
         child:Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),child:Text(item.type==MediaType.series?'Série':'Filme',style:const TextStyle(color:Colors.white,fontSize:10))))),
     ])),
     const SizedBox(height:5),Text(item.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600)),
-    Text('\${item.year??'Ano —'}\${item.rating==null?'':' • \${item.rating!.toStringAsFixed(1)} ★'}',style:Theme.of(context).textTheme.bodySmall),
+    Text('${item.year??'Ano —'}${item.rating==null?'':' • ${item.rating!.toStringAsFixed(1)} ★'}',style:Theme.of(context).textTheme.bodySmall),
     Row(children:[
       Expanded(child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(0,30)),onPressed:()=>state.addMedia(item),child:const Text('Adicionar',style:TextStyle(fontSize:11)))),
       PopupMenuButton<String>(tooltip:'Adicionar a uma lista',padding:EdgeInsets.zero,icon:const Icon(Icons.playlist_add,size:20),
@@ -213,8 +213,8 @@ class _MediaDetailsSheetState extends State<_MediaDetailsSheet>{
           Image.network(item.posterUrl!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image)))),
         const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(item.title,style:Theme.of(context).textTheme.titleLarge,maxLines:3,overflow:TextOverflow.ellipsis),
-          Text('\${item.year??'Ano indisponível'} • \${series?'Série':'Filme'}'),
-          if(item.rating!=null)Text('TMDB \${item.rating!.toStringAsFixed(1)}/10'),
+          Text('${item.year??'Ano indisponível'} • ${series?'Série':'Filme'}'),
+          if(item.rating!=null)Text('TMDB ${item.rating!.toStringAsFixed(1)}/10'),
           Wrap(spacing:4,children:[
             IconButton.filledTonal(tooltip:'Favoritar',onPressed:()=>state.favoriteMedia(item),icon:Icon(item.isFavorite?Icons.favorite:Icons.favorite_border)),
             if(series)IconButton.filledTonal(tooltip:'Marcar episódios lançados',onPressed:item.seasons.isEmpty?null:()=>state.markSeriesWatched(item.id,true),icon:const Icon(Icons.done_all)),
@@ -234,7 +234,7 @@ class _AboutMedia extends StatelessWidget{
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
     const Text('Sinopse',style:TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:6),Text(item.overview.isEmpty?'Sinopse indisponível.':item.overview),
     const SizedBox(height:16),const Text('Informações',style:TextStyle(fontWeight:FontWeight.bold)),
-    Text('Nota TMDB: \${item.rating?.toStringAsFixed(1)??'Indisponível'} / 10'),
+    Text('Nota TMDB: ${item.rating?.toStringAsFixed(1)??'Indisponível'} / 10'),
     const Text('Nota IMDb: indisponível no provedor atual'),
     const SizedBox(height: 8),const Text('Sua avaliação',style:TextStyle(fontWeight:FontWeight.w600)),
     Row(children:List.generate(5,(index)=>IconButton(
@@ -243,8 +243,8 @@ class _AboutMedia extends StatelessWidget{
       icon:Icon(index<(item.personalRating??0)?Icons.star:Icons.star_border,color:Colors.amber),
     ))),
     Text(item.personalRating==null?'Ainda não avaliado':'Sua nota: ${item.personalRating}/5'),
-    Text('Gêneros: \${item.genreIds.isEmpty?'Indisponíveis':item.genreIds.map(_genreLabel).join(', ')}'),
-    Text('Ano de lançamento: \${item.year??'Indisponível'}'),
+    Text('Gêneros: ${item.genreIds.isEmpty?'Indisponíveis':item.genreIds.map(_genreLabel).join(', ')}'),
+    Text('Ano de lançamento: ${item.year??'Indisponível'}'),
   ]);
 }
 class _SeriesEpisodes extends StatelessWidget{
@@ -255,12 +255,12 @@ class _SeriesEpisodes extends StatelessWidget{
     if(item.seasons.isEmpty)return const Center(child:Text('Nenhuma temporada disponível.'));
     return ListView(children:item.seasons.map((season){
       final released=season.episodes.where(state.isEpisodeReleased).length;
-      return ExpansionTile(title:Text(season.name),subtitle:Text('\${season.watchedCount}/\${season.episodes.length} episódios assistidos'),
+      return ExpansionTile(title:Text(season.name),subtitle:Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
         trailing:IconButton(tooltip:'Marcar episódios lançados da temporada',onPressed:released==0?null:()=>state.markSeasonWatched(item.id,season.id,season.watchedCount<released),icon:const Icon(Icons.done_all)),
         children:season.episodes.map((episode){
           final available=state.isEpisodeReleased(episode);
-          return ListTile(title:Text('E\${episode.number} • \${episode.name}'),
-            subtitle:Text(episode.airDate==null?'Data de lançamento indisponível':'Lançamento: \${episode.airDate}'),
+          return ListTile(title:Text('E${episode.number} • ${episode.name}'),
+            subtitle:Text(episode.airDate==null?'Data de lançamento indisponível':'Lançamento: ${episode.airDate}'),
             trailing:available?Checkbox(value:episode.isWatched,onChanged:(_) => state.toggleEpisodeWatched(item.id,season.id,episode.id)):const Icon(Icons.lock_clock_outlined,size:20));
         }).toList());
     }).toList());
@@ -425,54 +425,20 @@ class ProfileScreen extends StatelessWidget {
 }
 
 Future<void> _showApiSettings(BuildContext context) async {
-  final trakt = TextEditingController();
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Integrações de catálogo'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: trakt,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Identificador público do app para a busca alternativa.'),
-            ),
-            const SizedBox(height: 8),
-            const Text('A busca principal usa o Worker do CineTrack. A conexão da conta Trakt usará OAuth PKCE quando o callback do app estiver configurado.'),
-          ],
-        ),
+      title: const Text('Catálogo e integrações'),
+      content: const Text(
+        'As consultas são realizadas pelos serviços do CineTrack. '
+        'As credenciais dos provedores ficam protegidas no backend e não precisam '
+        'ser preenchidas no aplicativo. Se o catálogo estiver indisponível, tente novamente mais tarde.',
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
-        FilledButton(
-          onPressed: () async {
-            try {
-              await context.read<AppState>().saveApiCredentials(
-                traktClientId: trakt.text,
-              );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Chaves salvas com segurança.')),
-                );
-              }
-            } catch (_) {
-              if (dialogContext.mounted) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Não foi possível salvar as chaves.')),
-                );
-              }
-            }
-          },
-          child: const Text('Salvar'),
-        ),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fechar')),
       ],
     ),
   );
-  trakt.dispose();
 }
 
 class _SectionTitle extends StatelessWidget {
