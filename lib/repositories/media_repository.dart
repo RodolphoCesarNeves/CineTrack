@@ -61,6 +61,35 @@ class MediaRepository {
     return failure == null ? null : {'_error': failure};
   }
 
+  Future<Map<String, dynamic>?> discover({String type = 'multi'}) async {
+    try {
+      final data = await client.getJsonStrict(
+        '$workerBaseUrl/api/discover',
+        query: {'type': type},
+      );
+      if (_has(data, 'results')) return _tag(data, data['provider']?.toString() ?? 'tmdb');
+    } on MediaApiException {
+      // Continue with public fallback providers below.
+    }
+
+    if (traktClientId.isNotEmpty) {
+      final kinds = type == 'movie' ? 'movies' : type == 'tv' ? 'shows' : 'movies,shows';
+      final data = await client.getJson(
+        'https://api.trakt.tv/$kinds/trending',
+        headers: {'trakt-api-version': '2', 'trakt-api-key': traktClientId},
+      );
+      final rows = _asList(data?['results']) ?? _asList(data);
+      if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'trakt');
+    }
+
+    if (type != 'movie') {
+      final data = await client.getJson('https://api.tvmaze.com/shows', query: {'page': 0});
+      final rows = _asList(data?['results']) ?? _asList(data);
+      if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'tvmaze');
+    }
+    return null;
+  }
+
   Future<List<Season>> fetchSeasons(String mediaId) async {
     if (!mediaId.startsWith('tmdb:')) return const [];
     final showId = mediaId.substring(5);
