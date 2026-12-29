@@ -73,13 +73,13 @@ class MediaRepository {
     }
 
     if (traktClientId.isNotEmpty) {
-      final kinds = type == 'movie' ? 'movies' : type == 'tv' ? 'shows' : 'movies,shows';
-      final data = await client.getJson(
-        'https://api.trakt.tv/$kinds/trending',
+      final kinds = type == 'movie' ? ['movies'] : type == 'tv' ? ['shows'] : ['movies', 'shows'];
+      final pages = await Future.wait(kinds.map((kind) => client.getJson(
+        'https://api.trakt.tv/$kind/trending',
         headers: {'trakt-api-version': '2', 'trakt-api-key': traktClientId},
-      );
-      final rows = _asList(data?['results']) ?? _asList(data);
-      if (rows != null && rows.isNotEmpty) return _tag({'results': rows}, 'trakt');
+      )));
+      final rows = pages.expand((data) => _asList(data?['results']) ?? _asList(data) ?? const []).toList();
+      if (rows.isNotEmpty) return _tag({'results': rows}, 'trakt');
     }
 
     if (type != 'movie') {
