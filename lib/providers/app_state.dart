@@ -216,6 +216,7 @@ class AppState extends ChangeNotifier {
           : repository.normalizeResults(response, requestedType: type);
       if (searchResults.isEmpty) {
         searchError = switch (response?['_error']) {
+          'configuration' => 'O catálogo não está configurado no servidor. Verifique o secret TMDB_API_KEY no Cloudflare.',
           'authentication' => 'A autenticação do catálogo está indisponível. Tente novamente mais tarde.',
           'rateLimited' => 'O catálogo recebeu muitas solicitações. Aguarde um pouco e tente novamente.',
           'timeout' => 'O catálogo demorou para responder. Verifique a conexão e tente novamente.',
