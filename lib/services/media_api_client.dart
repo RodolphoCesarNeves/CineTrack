@@ -32,13 +32,16 @@ class MediaApiClient {
       final status = error.response?.statusCode;
       final data = error.response?.data;
       final code = data is Map ? data['error']?.toString() : null;
+      if (code == 'provider_not_configured') {
+        throw const MediaApiException(MediaApiFailure.configuration);
+      }
       if (code == 'upstream_authentication_failed' || status == 401) {
         throw const MediaApiException(MediaApiFailure.authentication);
       }
       if (code == 'rate_limited' || status == 429) {
         throw const MediaApiException(MediaApiFailure.rateLimited);
       }
-      if (status == 504 || error.type == DioExceptionType.connectionTimeout ||
+      if (status == 504 || code == 'upstream_timeout' || error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.sendTimeout || error.type == DioExceptionType.receiveTimeout) {
         throw const MediaApiException(MediaApiFailure.timeout);
       }
@@ -51,7 +54,7 @@ class MediaApiClient {
   }
 }
 
-enum MediaApiFailure { authentication, rateLimited, timeout, network, unavailable, invalidResponse }
+enum MediaApiFailure { configuration, authentication, rateLimited, timeout, network, unavailable, invalidResponse }
 
 class MediaApiException implements Exception {
   const MediaApiException(this.failure);
