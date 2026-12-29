@@ -5,7 +5,7 @@ import '../services/media_api_client.dart';
 /// Cascading catalogue search. YouTube is deliberately excluded from catalogue
 /// fallback: it is a video/trailer provider, not a source of canonical media.
 class MediaRepository {
-  static const defaultWorkerBaseUrl = 'https://cinetrack.meujardim-ai.workers.dev';
+  static const defaultWorkerBaseUrl = 'https://cinetrack-api.meujardim-ai.workers.dev';
 
   MediaRepository({
     required this.client,
@@ -62,6 +62,43 @@ class MediaRepository {
   }
 
   Future<List<Season>> fetchSeasons(String mediaId) async {
+    if (mediaId.startsWith('tvmaze:')) {
+      final showId = mediaId.substring(7);
+      final data = await client.getJson('https://api.tvmaze.com/shows/$showId/seasons');
+      final rows = _asList(data?['results']) ?? const [];
+      final seasons = <Season>[];
+      for (final raw in rows) {
+        final row = _asMap(raw);
+        if (row == null || row['id'] == null) continue;
+        final seasonId = row['id'].toString();
+        final number = (row['number'] as num?)?.toInt();
+        if (number == null || number < 0) continue;
+        final episodeData = await client.getJson('https://api.tvmaze.com/seasons/$seasonId/episodes');
+        final episodeRows = _asList(episodeData?['results']) ?? const [];
+        final episodes = <Episode>[];
+        for (final value in episodeRows) {
+          final episode = _asMap(value);
+          final episodeId = episode?['id'];
+          final episodeNumber = (episode?['number'] as num?)?.toInt();
+          if (episodeId == null || episodeNumber == null) continue;
+          episodes.add(Episode(
+            id: 'tvmaze:$episodeId',
+            number: episodeNumber,
+            name: episode?['name']?.toString() ?? 'Episódio $episodeNumber',
+            overview: _stripHtml(episode?['summary']?.toString() ?? ''),
+            airDate: episode?['airdate']?.toString(),
+            runtimeMinutes: (episode?['runtime'] as num?)?.toInt(),
+          ));
+        }
+        seasons.add(Season(
+          id: 'tvmaze:$seasonId',
+          number: number,
+          name: row['name']?.toString() ?? 'Temporada $number',
+          episodes: episodes,
+        ));
+      }
+      return seasons;
+    }
     if (!mediaId.startsWith('tmdb:')) return const [];
     final showId = mediaId.substring(5);
     final details = await client.getJson(
@@ -163,10 +200,11 @@ class MediaRepository {
     final isMovie = kind == 'movie' || (kind == null && requestedType == 'movie');
     final title = raw['title']?.toString();
     final ids = _asMap(raw['ids']);
-    final id = ids?['tmdb'] ?? ids?['trakt'] ?? ids?['slug'];
+    final tmdbId = ids?['tmdb'];
+    final id = tmdbId ?? ids?['trakt'] ?? ids?['slug'];
     if (title == null || title.trim().isEmpty || id == null) return null;
     return MediaItem(
-      id: 'trakt:$id',
+      id: '${tmdbId != null ? 'tmdb' : 'trakt'}:$id',
       title: title.trim(),
       type: isMovie ? MediaType.movie : MediaType.series,
       year: (raw['year'] as num?)?.toInt(),
