@@ -190,7 +190,8 @@ O workflow Android deve configurar Java/Flutter, instalar dependências, validar
 - [ ] Navegação e telas principais.
 - [x] Repositório de catálogo TMDB e fallback Trakt/TVMaze com normalização e testes.
 - [x] Configuração de chaves TMDB/Trakt em armazenamento seguro Android.
-- [x] Busca no Explorar com normalização TMDB/Trakt/TVMaze, estados de carregamento/erro/vazio e detalhes básicos do título.
+- [x] Busca no Explorar com normalização TMDB/Trakt/TVMaze, estados de carregamento/erro/vazio, grade de pôsteres, filtros de tipo/ano/gênero/classificação etária e ordenação.
+- [x] Detalhes do título com abas Sobre/Episódios, favoritos, inclusão em listas, avaliação pessoal e bloqueio de marcação de episódios ainda não lançados.
 - [x] Temporadas e episódios individuais com progresso por episódio (TMDB), marcação individual e por temporada com persistência local.
 - [ ] Filmes, avaliações, reações e listas.
 - [ ] Estatísticas.
