@@ -20,6 +20,7 @@ void main() {
             'release_date': '2024-05-01',
             'poster_path': '/poster.jpg',
             'vote_average': 7.8,
+            'genre_ids': [28, 12],
           },
           {
             'id': 202,
@@ -35,6 +36,7 @@ void main() {
       expect(items[0].year, 2024);
       expect(items[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
       expect(items[0].rating, 7.8);
+      expect(items[0].genreIds, [28, 12]);
       expect(items[1].type, MediaType.series);
       expect(items[1].title, 'Série de teste');
     });
@@ -146,3 +148,20 @@ void main() {
     expect(repository.normalizeResults(response!).single.id, 'tmdb:603');
   });
 }
+
+
+test('serializes and restores genre identifiers without losing legacy compatibility', () {
+  const item = MediaItem(
+    id: 'tmdb:1',
+    title: 'Filme',
+    type: MediaType.movie,
+    genreIds: [28, 12],
+  );
+  final restored = MediaItem.fromJson(item.toJson());
+  expect(restored.genreIds, [28, 12]);
+  expect(MediaItem.fromJson({
+    'id': 'legacy:1',
+    'title': 'Legado',
+    'type': 'movie',
+  }).genreIds, isEmpty);
+});
