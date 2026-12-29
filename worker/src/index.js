@@ -120,7 +120,7 @@ export default {
       // transparently falls back to Trakt when its public Client ID is configured.
       if ((!payload || !Array.isArray(payload.results) || payload.results.length === 0) && env.TRAKT_CLIENT_ID) {
         try {
-          const traktType = type === "movie" ? "movies" : type === "tv" ? "shows" : "movies,shows";
+          const traktType = type === "movie" ? "movie" : type === "tv" ? "show" : "movie,show";
           const traktUrl = new URL(`https://api.trakt.tv/search/${traktType}`);
           traktUrl.searchParams.set("query", query);
           traktUrl.searchParams.set("extended", "full");
