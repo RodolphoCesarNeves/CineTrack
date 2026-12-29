@@ -35,10 +35,18 @@ class WatchScreen extends StatelessWidget {
                 subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
                 trailing: IconButton(
                   tooltip: 'Alternar temporada completa',
-                  icon: Icon(season.episodes.isNotEmpty && season.watchedCount == season.episodes.length
-                    ? Icons.check_circle : Icons.done_all),
-                  onPressed: season.episodes.isEmpty ? null : () => state.markSeasonWatched(
-                    item.id, season.id, season.watchedCount != season.episodes.length),
+                  icon: Icon(
+                    season.episodes.where((episode) => episode.isReleased).isNotEmpty &&
+                    season.episodes.where((episode) => episode.isReleased).every((episode) => episode.isWatched)
+                      ? Icons.check_circle : Icons.done_all,
+                  ),
+                  onPressed: !season.episodes.any((episode) => episode.isReleased)
+                    ? null
+                    : () => state.markSeasonWatched(
+                      item.id,
+                      season.id,
+                      season.episodes.where((episode) => episode.isReleased).any((episode) => !episode.isWatched),
+                    ),
                 ),
                 children: season.episodes.map((episode) => episode.isReleased
                   ? CheckboxListTile(
