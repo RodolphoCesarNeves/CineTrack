@@ -313,13 +313,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   List<MediaItem> _sorted(List<MediaItem> items) {
     final result = [...items];
-    switch (_sort) {
-      case 'title':
-        result.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-      case 'rating':
-        result.sort((a, b) => (b.rating ?? -1).compareTo(a.rating ?? -1));
-      case 'newest':
-        result.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+    if (_sort == 'title') {
+      result.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    } else if (_sort == 'rating') {
+      result.sort((a, b) => (b.rating ?? -1).compareTo(a.rating ?? -1));
+    } else if (_sort == 'newest') {
+      result.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
     }
     return result;
   }
