@@ -626,8 +626,22 @@ class ProfileScreen extends StatelessWidget {
           ),
         )),
       const SizedBox(height: 16),
-      ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
-        trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Aparência', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tema escuro'),
+          value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme()),
+        const SizedBox(height: 8),
+        const Text('Cor de destaque'),
+        const SizedBox(height: 10),
+        Wrap(spacing: 12, children: [
+          for (final color in const [0xFFE53935, 0xFFF5C518, 0xFF6750A4, 0xFF00897B, 0xFF1976D2, 0xFFEC407A])
+            InkWell(onTap: () => state.setAccentColor(color), borderRadius: BorderRadius.circular(24),
+              child: Container(width: 34, height: 34, decoration: BoxDecoration(
+                color: Color(color), shape: BoxShape.circle,
+                border: Border.all(color: state.accentColorValue == color ? Colors.white : Colors.transparent, width: 3),
+              ), child: state.accentColorValue == color ? const Icon(Icons.check, color: Colors.white, size: 18) : null)),
+        ]),
+      ]))),
       ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Configurações e APIs'), onTap: () => _showApiSettings(context)),
       const SizedBox(height: 16),
       const _SectionTitle('Backup e sincronização'),
