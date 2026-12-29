@@ -71,9 +71,38 @@ export default {
         region: "BR",
         include_adult: "false",
       });
-      if (!response.ok) return response;
+      let payload = null;
+      let provider = "tmdb";
+      if (response.ok) payload = await response.json();
 
-      const payload = await response.json();
+      // Keep provider credentials on the Worker. A failed or empty TMDB search
+      // transparently falls back to Trakt when its public Client ID is configured.
+      if ((!payload || !Array.isArray(payload.results) || payload.results.length === 0) && env.TRAKT_CLIENT_ID) {
+        try {
+          const traktType = type === "movie" ? "movies" : type === "tv" ? "shows" : "movies,shows";
+          const traktUrl = new URL(`https://api.trakt.tv/search/${traktType}`);
+          traktUrl.searchParams.set("query", query);
+          traktUrl.searchParams.set("extended", "full");
+          const traktResponse = await fetch(traktUrl, {
+            headers: {
+              "trakt-api-version": "2",
+              "trakt-api-key": env.TRAKT_CLIENT_ID,
+              Accept: "application/json",
+            },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (traktResponse.ok) {
+            const traktRows = await traktResponse.json();
+            if (Array.isArray(traktRows) && traktRows.length > 0) {
+              return json({ provider: "trakt", page: 1, total_results: traktRows.length, results: traktRows });
+            }
+          }
+        } catch (_) {
+          // Continue with the TMDB response/error; never expose upstream secrets.
+        }
+      }
+
+      if (!payload) return response;
       const results = (payload.results || [])
         .filter(item => item.media_type !== "person")
         .map(item => ({
@@ -85,6 +114,7 @@ export default {
           backdrop_path: item.backdrop_path || null,
           release_date: item.release_date || item.first_air_date || null,
           vote_average: item.vote_average ?? null,
+          genre_ids: item.genre_ids || [],
         }));
       return json({ provider: "tmdb", page: payload.page || 1, total_results: payload.total_results || 0, results });
     }
