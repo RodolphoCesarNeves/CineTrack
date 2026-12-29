@@ -17,7 +17,9 @@ test("health does not depend on TMDB credentials", async () => {
   globalThis.fetch = () => assert.fail("health must not call TMDB");
   const response = await call("/health", {});
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: "ok", service: "cinetrack" });
+  assert.deepEqual(await response.json(), { status: "ok", service: "cinetrack", providers: { tmdb: false } });
+  const configured = await call("/health", env);
+  assert.deepEqual(await configured.json(), { status: "ok", service: "cinetrack", providers: { tmdb: true } });
 });
 
 test("search uses the Bearer token and returns safe catalogue fields", async () => {
