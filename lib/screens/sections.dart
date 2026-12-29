@@ -13,12 +13,35 @@ class WatchScreen extends StatelessWidget {
     children: [
       const Text('CineTrack', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
       const SizedBox(height: 20),
+      const _SectionTitle('Favoritos'),
+      if (state.favorites.isEmpty)
+        const Text('Seus filmes e séries favoritos aparecerão aqui.')
+      else
+        ...state.favorites.map((item) => MediaTile(
+          title: item.title,
+          subtitle: '${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}',
+          onTap: () => showModalBottomSheet<void>(
+            context: context, isScrollControlled: true, useSafeArea: true,
+            builder: (_) => _MediaDetailsSheet(item: item),
+          ),
+          trailing: IconButton(
+            tooltip: 'Remover dos favoritos',
+            onPressed: () => state.toggleFavorite(item.id),
+            icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+          ),
+        )),
+      const SizedBox(height: 20),
       const _SectionTitle('Próximos episódios'),
       ...state.series.map((item) => Card(
         child: ExpansionTile(
           key: ValueKey('series-${item.id}'),
           title: Text(item.title),
           subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
+          trailing: IconButton(
+            tooltip: 'Marcar episódios lançados da série como assistidos',
+            icon: const Icon(Icons.done_all),
+            onPressed: item.seasons.isEmpty ? null : () => state.markSeriesWatched(item.id, true),
+          ),
           onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
           children: [
             if (state.isLoadingSeasons(item.id))
@@ -30,17 +53,18 @@ class WatchScreen extends StatelessWidget {
                 title: Text(season.name),
                 subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
                 trailing: IconButton(
-                  tooltip: 'Alternar temporada completa',
+                  tooltip: 'Alternar episódios lançados da temporada',
                   icon: Icon(season.episodes.isNotEmpty && season.watchedCount == season.episodes.length
                     ? Icons.check_circle : Icons.done_all),
-                  onPressed: season.episodes.isEmpty ? null : () => state.markSeasonWatched(
-                    item.id, season.id, season.watchedCount != season.episodes.length),
+                  onPressed: season.episodes.any(state.isEpisodeReleased) ? () => state.markSeasonWatched(
+                    item.id, season.id, season.watchedCount < season.episodes.where(state.isEpisodeReleased).length) : null,
                 ),
-                children: season.episodes.map((episode) => CheckboxListTile(
-                  value: episode.isWatched,
+                children: season.episodes.map((episode) => ListTile(
                   title: Text('E${episode.number}: ${episode.name}'),
-                  subtitle: episode.airDate == null ? null : Text(episode.airDate!),
-                  onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
+                  subtitle: episode.airDate == null ? const Text('Data de lançamento indisponível') : Text(episode.airDate!),
+                  trailing: state.isEpisodeReleased(episode)
+                    ? Checkbox(value: episode.isWatched, onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id))
+                    : const Icon(Icons.lock_clock_outlined, size: 20),
                 )).toList(),
               )),
           ],
