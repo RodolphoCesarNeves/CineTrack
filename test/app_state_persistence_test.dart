@@ -75,4 +75,34 @@ void main() {
     expect(tombstones, contains('tmdb:2001'));
     expect(tombstones, contains('media_items'));
   });
+  test('personal ratings persist independently from catalogue score', () async {
+    final store = MemoryAppDataStore();
+    final first = AppState(dataStore: store);
+    await first.ready;
+    await first.addMedia(const MediaItem(
+      id: 'tmdb:rating-1',
+      title: 'Filme avaliado',
+      type: MediaType.movie,
+    ));
+    await first.rateMedia('tmdb:rating-1', 5);
+
+    final second = AppState(dataStore: store);
+    await second.ready;
+    final restored = second.items.single;
+    expect(restored.personalRating, 5);
+    expect(restored.rating, isNull);
+  });
+
+  test('episode actions reject future release dates', () async {
+    final state = AppState(dataStore: MemoryAppDataStore());
+    await state.ready;
+    final tomorrow = DateTime.now().add(const Duration(days: 2)).toIso8601String().substring(0, 10);
+    const released = Episode(id: 'e1', number: 1, name: 'Já lançado', airDate: '2000-01-01');
+    final future = Episode(id: 'e2', number: 2, name: 'Futuro');
+    final futureWithDate = Episode(id: future.id, number: future.number, name: future.name, airDate: tomorrow);
+    expect(state.isEpisodeReleased(released), isTrue);
+    expect(state.isEpisodeReleased(futureWithDate), isFalse);
+    expect(state.isEpisodeReleased(future), isFalse);
+  });
+
 }
