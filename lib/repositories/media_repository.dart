@@ -31,7 +31,7 @@ class MediaRepository {
         '$workerBaseUrl/api/search',
         query: {'q': term, 'type': tmdbType},
       );
-      if (_has(data, 'results')) return _tag(data, 'tmdb');
+      if (_has(data, 'results')) return _tag(data, data['provider']?.toString() ?? 'tmdb');
     } on MediaApiException catch (error) {
       failure = error.failure.name;
     }
@@ -153,6 +153,7 @@ class MediaRepository {
       backdropUrl: _tmdbImage(row['backdrop_path']),
       year: _year(date),
       rating: (row['vote_average'] as num?)?.toDouble(),
+      genreIds: (row['genre_ids'] as List? ?? const []).whereType<num>().map((value) => value.toInt()).toList(),
     );
   }
 
@@ -166,7 +167,7 @@ class MediaRepository {
     final id = ids?['tmdb'] ?? ids?['trakt'] ?? ids?['slug'];
     if (title == null || title.trim().isEmpty || id == null) return null;
     return MediaItem(
-      id: 'trakt:$id',
+      id: ids?['tmdb'] != null ? 'tmdb:${ids!['tmdb']}' : 'trakt:$id',
       title: title.trim(),
       type: isMovie ? MediaType.movie : MediaType.series,
       year: (raw['year'] as num?)?.toInt(),
