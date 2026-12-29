@@ -17,8 +17,8 @@ class CineTrackApp extends StatelessWidget {
     builder: (context, state, _) => MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'CineTrack',
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      theme: AppTheme.lightFor(Color(state.accentColorValue)),
+      darkTheme: AppTheme.darkFor(Color(state.accentColorValue)),
       themeMode: state.themeMode,
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR'), Locale('en')],
