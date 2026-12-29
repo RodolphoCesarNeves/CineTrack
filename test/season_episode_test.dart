@@ -39,8 +39,8 @@ void main() {
     final yesterday = DateTime.now().subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
     final tomorrow = DateTime.now().add(const Duration(days: 1)).toIso8601String().substring(0, 10);
     expect(Episode(id: 'old', number: 1, name: 'Lançado', airDate: yesterday).isReleased, isTrue);
-    expect(Episode(id: 'new', number: 2, name: 'Futuro', airDate: tomorrow).isReleased, isFalse);
-    expect(Episode(id: 'unknown', number: 3, name: 'Sem data').isReleased, isFalse);
+    expect(const Episode(id: 'new', number: 2, name: 'Futuro', airDate: '2099-01-01').isReleased, isFalse);
+    expect(const Episode(id: 'unknown', number: 3, name: 'Sem data').isReleased, isFalse);
   });
 
   test('season progress is derived from episode states', () {
