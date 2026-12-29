@@ -56,6 +56,47 @@ export default {
     if (url.pathname === "/health") {
       return json({ status: "ok", service: "cinetrack" });
     }
+    if (url.pathname === "/api/discover") {
+      const type = url.searchParams.get("type") || "multi";
+      if (!["multi", "movie", "tv"].includes(type)) return json({ error: "invalid_type" }, 400);
+      const response = await tmdbRequest("trending/all/week", env, { language: "pt-BR" });
+      if (response.ok) {
+        const payload = await response.json();
+        const results = (payload.results || [])
+          .filter(item => item.media_type !== "person")
+          .filter(item => type === "multi" || (type === "movie" ? item.media_type === "movie" : item.media_type === "tv"))
+          .map(item => ({
+            id: String(item.id),
+            type: item.media_type,
+            title: item.title || item.name || "",
+            overview: item.overview || "",
+            poster_path: item.poster_path || null,
+            backdrop_path: item.backdrop_path || null,
+            release_date: item.release_date || item.first_air_date || null,
+            vote_average: item.vote_average ?? null,
+            genre_ids: item.genre_ids || [],
+          }));
+        return json({ provider: "tmdb", results });
+      }
+      if (env.TRAKT_CLIENT_ID) {
+        try {
+          const kinds = type === "movie" ? ["movies"] : type === "tv" ? ["shows"] : ["movies", "shows"];
+          const pages = await Promise.all(kinds.map(async kind => {
+            const upstream = await fetch(`https://api.trakt.tv/${kind}/trending`, {
+              headers: { "trakt-api-version": "2", "trakt-api-key": env.TRAKT_CLIENT_ID, Accept: "application/json" },
+              signal: AbortSignal.timeout(8000),
+            });
+            return upstream.ok ? await upstream.json() : [];
+          }));
+          const results = pages.flat();
+          if (results.length) return json({ provider: "trakt", results });
+        } catch (_) {
+          // Keep provider errors sanitized.
+        }
+      }
+      return response;
+    }
+
     if (url.pathname === "/api/search") {
       const query = (url.searchParams.get("q") || "").trim();
       const type = url.searchParams.get("type") || "multi";
