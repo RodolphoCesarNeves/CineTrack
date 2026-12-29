@@ -25,6 +25,24 @@ void main() {
     expect(restored.progress, 0.5);
   });
 
+  test('genre IDs and personal rating survive JSON persistence', () {
+    const item = MediaItem(
+      id: 'tmdb:200', title: 'Filme', type: MediaType.movie,
+      genreIds: [28, 878], personalRating: 4,
+    );
+    final restored = MediaItem.fromJson(item.toJson());
+    expect(restored.genreIds, [28, 878]);
+    expect(restored.personalRating, 4);
+  });
+
+  test('episodes are only eligible for watch marking after their release date', () {
+    final yesterday = DateTime.now().subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+    final tomorrow = DateTime.now().add(const Duration(days: 1)).toIso8601String().substring(0, 10);
+    expect(Episode(id: 'old', number: 1, name: 'Lançado', airDate: yesterday).isReleased, isTrue);
+    expect(Episode(id: 'new', number: 2, name: 'Futuro', airDate: tomorrow).isReleased, isFalse);
+    expect(Episode(id: 'unknown', number: 3, name: 'Sem data').isReleased, isFalse);
+  });
+
   test('season progress is derived from episode states', () {
     const season = Season(id: 's1', number: 1, name: 'Temporada 1', episodes: [
       Episode(id: 'e1', number: 1, name: 'Um', isWatched: true),
