@@ -66,13 +66,20 @@ test("search applies year, genre and Brazilian age certification through TMDB di
   let upstreamUrl;
   globalThis.fetch = async url => {
     upstreamUrl = new URL(url);
-    return Response.json({ page: 1, total_results: 1, results: [{
+    return Response.json({ page: 1, total_results: 2, results: [{
       id: 603,
       title: "Matrix",
       overview: "Sinopse",
       poster_path: "/matrix.jpg",
       release_date: "1999-03-31",
       vote_average: 8.2,
+      genre_ids: [878],
+    }, {
+      id: 604,
+      title: "Outro filme",
+      overview: "Uma história diferente",
+      release_date: "1999-03-31",
+      vote_average: 7.1,
       genre_ids: [878],
     }] });
   };
@@ -81,11 +88,13 @@ test("search applies year, genre and Brazilian age certification through TMDB di
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(upstreamUrl.pathname, "/3/discover/movie");
-  assert.equal(upstreamUrl.searchParams.get("with_text_query"), "matrix");
+  assert.equal(upstreamUrl.searchParams.has("with_text_query"), false);
   assert.equal(upstreamUrl.searchParams.get("primary_release_year"), "1999");
   assert.equal(upstreamUrl.searchParams.get("with_genres"), "878");
   assert.equal(upstreamUrl.searchParams.get("certification_country"), "BR");
   assert.equal(upstreamUrl.searchParams.get("certification"), "16");
+  assert.equal(body.results.length, 1);
+  assert.equal(body.results[0].title, "Matrix");
   assert.deepEqual(body.results[0].genre_ids, [878]);
 });
 
