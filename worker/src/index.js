@@ -92,19 +92,27 @@ export default {
         if (!response.ok) return response;
         payloads.push(await response.json());
       }
+      // TMDB Discover exposes structured filters, but does not document
+      // "with_text_query". Apply the free-text term locally to the returned
+      // Discover page instead of sending an unsupported parameter that may be ignored.
+      const normalizedTerm = query.toLocaleLowerCase("pt-BR");
       const results = payloads.flatMap((payload, index) => (payload.results || [])
         .filter(item => item.media_type !== "person")
         .map(item => ({
           id: String(item.id),
           type: item.media_type || (endpoints[index] === "movie" ? "movie" : endpoints[index] === "tv" ? "tv" : "movie"),
           title: item.title || item.name || "",
+          original_title: item.original_title || item.original_name || "",
           overview: item.overview || "",
           poster_path: item.poster_path || null,
           backdrop_path: item.backdrop_path || null,
           release_date: item.release_date || item.first_air_date || null,
           vote_average: item.vote_average ?? null,
           genre_ids: item.genre_ids || [],
-        })));
+        })))
+        .filter(item => !hasFilters || [
+          item.title, item.original_title, item.overview,
+        ].some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedTerm)));
       const unique = [...new Map(results.map(item => [`${item.type}:${item.id}`, item])).values()];
       return json({ provider: "tmdb", page: 1, total_results: unique.length, results: unique });
     }
