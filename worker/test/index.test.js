@@ -52,6 +52,7 @@ test("search uses the Bearer token and returns safe catalogue fields", async () 
     id: "603",
     type: "movie",
     title: "Matrix",
+    original_title: "",
     overview: "Sinopse",
     poster_path: "/matrix.jpg",
     backdrop_path: null,
