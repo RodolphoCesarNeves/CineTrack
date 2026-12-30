@@ -72,7 +72,7 @@ void main() {
       });
       expect(items, hasLength(2));
       expect(items[0].type, MediaType.movie);
-      expect(items[0].id, 'trakt:8');
+      expect(items[0].id, 'tmdb:8');
       expect(items[1].type, MediaType.series);
     });
 
@@ -145,4 +145,43 @@ void main() {
     expect(captured?.headers.containsKey('Authorization'), isFalse);
     expect(repository.normalizeResults(response!).single.id, 'tmdb:603');
   });
+
+  test('Trakt series with a TMDB ID keeps the TMDB episode lookup key', () {
+    final repository = MediaRepository(client: MediaApiClient());
+    final items = repository.normalizeResults({
+      '_source': 'trakt',
+      'results': [
+        {'type': 'show', 'show': {'title': 'Breaking Bad', 'ids': {'tmdb': 1396, 'trakt': 1}}},
+      ],
+    });
+    expect(items.single.id, 'tmdb:1396');
+  });
+
+  test('TVMaze series loads seasons and episodes from the public API', () async {
+    final dio = Dio();
+    final requested = <String>[];
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      requested.add(options.uri.path);
+      final data = switch (options.uri.path) {
+        '/shows/55/seasons' => [
+          {'id': 700, 'number': 1, 'name': 'Temporada 1'},
+        ],
+        '/seasons/700/episodes' => [
+          {'id': 9001, 'number': 1, 'name': 'Piloto', 'summary': '<p>Início</p>', 'airdate': '2008-01-20', 'runtime': 58},
+          {'id': 9002, 'number': 2, 'name': 'Gato', 'summary': null, 'airdate': '2008-01-27', 'runtime': 48},
+        ],
+        _ => <dynamic>[],
+      };
+      handler.resolve(Response(requestOptions: options, data: data));
+    }));
+    final repository = MediaRepository(client: MediaApiClient(dio: dio));
+    final seasons = await repository.fetchSeasons('tvmaze:55');
+    expect(seasons, hasLength(1));
+    expect(seasons.single.id, 'tvmaze:700');
+    expect(seasons.single.episodes, hasLength(2));
+    expect(seasons.single.episodes.first.id, 'tvmaze:9001');
+    expect(seasons.single.episodes.first.overview, 'Início');
+    expect(requested, ['/shows/55/seasons', '/seasons/700/episodes']);
+  });
+
 }
