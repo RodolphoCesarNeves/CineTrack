@@ -138,7 +138,7 @@ void main() {
 
     final response = await repository.search('matrix', type: 'movie');
 
-    expect(captured?.uri.host, 'cinetrack.meujardim-ai.workers.dev');
+    expect(captured?.uri.host, 'cinetrack-api.meujardim-ai.workers.dev');
     expect(captured?.uri.path, '/api/search');
     expect(captured?.queryParameters['q'], 'matrix');
     expect(captured?.queryParameters['type'], 'movie');
