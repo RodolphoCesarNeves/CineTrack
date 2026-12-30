@@ -78,7 +78,6 @@ export default {
           : mediaKind === "movie" ? "search/movie" : mediaKind === "tv" ? "search/tv" : "search/multi";
         const params = {
           query: hasFilters ? undefined : query,
-          with_text_query: hasFilters ? query : undefined,
           language: "pt-BR",
           region: "BR",
           include_adult: "false",
