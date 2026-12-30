@@ -5,7 +5,7 @@ import '../services/media_api_client.dart';
 /// Cascading catalogue search. YouTube is deliberately excluded from catalogue
 /// fallback: it is a video/trailer provider, not a source of canonical media.
 class MediaRepository {
-  static const defaultWorkerBaseUrl = 'https://cinetrack-api.meujardim-ai.workers.dev';
+  static const defaultWorkerBaseUrl = 'https://cinetrack.meujardim-ai.workers.dev';
 
   MediaRepository({
     required this.client,
