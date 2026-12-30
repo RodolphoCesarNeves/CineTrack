@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cinetrack/models/media_item.dart';
+import 'package:cinetrack/models/season_episode.dart';
 import 'package:cinetrack/providers/app_state.dart';
 import 'support/memory_app_data_store.dart';
 
@@ -57,6 +58,35 @@ void main() {
     expect(second.items.map((item) => item.id), contains('tmdb:3001'));
     expect(second.items.singleWhere((item) => item.id == 'tmdb:2001').isWatched, isTrue);
     expect(second.watchedMovies, 1);
+  });
+
+  test('season and series actions never mark episodes before release', () async {
+    final store = MemoryAppDataStore();
+    final state = AppState(dataStore: store);
+    await state.ready;
+    final yesterday = DateTime.now().subtract(const Duration(days: 2)).toIso8601String().substring(0, 10);
+    final tomorrow = DateTime.now().add(const Duration(days: 2)).toIso8601String().substring(0, 10);
+    await state.addMedia(MediaItem(
+      id: 'tmdb:series-1',
+      title: 'Série teste',
+      type: MediaType.series,
+      seasons: [
+        Season(id: 's1', number: 1, name: 'Temporada 1', episodes: [
+          Episode(id: 'e1', number: 1, name: 'Já lançado', airDate: yesterday),
+          Episode(id: 'e2', number: 2, name: 'Futuro', airDate: tomorrow),
+        ]),
+      ],
+    ));
+
+    await state.markSeasonWatched('tmdb:series-1', 's1', true);
+    var episodes = state.items.single.seasons.single.episodes;
+    expect(episodes[0].isWatched, isTrue);
+    expect(episodes[1].isWatched, isFalse);
+
+    await state.markSeriesWatched('tmdb:series-1', false);
+    episodes = state.items.single.seasons.single.episodes;
+    expect(episodes[0].isWatched, isFalse);
+    expect(episodes[1].isWatched, isFalse);
   });
 
   test('removing an item is persisted', () async {

@@ -54,7 +54,7 @@ export default {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
 
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "cinetrack" });
+      return json({ status: "ok", service: "cinetrack", providers: { tmdb: Boolean(env.TMDB_API_KEY) } });
     }
     if (url.pathname === "/api/search") {
       const query = (url.searchParams.get("q") || "").trim();
@@ -64,29 +64,56 @@ export default {
       }
       if (!["multi", "movie", "tv"].includes(type)) return json({ error: "invalid_type" }, 400);
 
-      const endpoint = type === "movie" ? "search/movie" : type === "tv" ? "search/tv" : "search/multi";
-      const response = await tmdbRequest(endpoint, env, {
-        query,
-        language: "pt-BR",
-        region: "BR",
-        include_adult: "false",
-      });
-      if (!response.ok) return response;
-
-      const payload = await response.json();
-      const results = (payload.results || [])
+      const year = url.searchParams.get("year");
+      const genre = url.searchParams.get("genre");
+      const certification = url.searchParams.get("certification");
+      const hasFilters = Boolean(year || genre || certification);
+      const endpoints = hasFilters && type === "multi"
+        ? ["movie", "tv"]
+        : [type === "movie" ? "movie" : type === "tv" ? "tv" : "multi"];
+      const payloads = [];
+      for (const mediaKind of endpoints) {
+        const endpoint = hasFilters
+          ? `discover/${mediaKind}`
+          : mediaKind === "movie" ? "search/movie" : mediaKind === "tv" ? "search/tv" : "search/multi";
+        const params = {
+          query: hasFilters ? undefined : query,
+          language: "pt-BR",
+          region: "BR",
+          include_adult: "false",
+          ...(mediaKind === "movie" && year ? { primary_release_year: year } : {}),
+          ...(mediaKind === "tv" && year ? { first_air_date_year: year } : {}),
+          ...(genre ? { with_genres: genre } : {}),
+          ...(certification ? { certification_country: "BR", certification } : {}),
+          sort_by: "popularity.desc",
+        };
+        const response = await tmdbRequest(endpoint, env, params);
+        if (!response.ok) return response;
+        payloads.push(await response.json());
+      }
+      // TMDB Discover exposes structured filters, but does not document
+      // "with_text_query". Apply the free-text term locally to the returned
+      // Discover page instead of sending an unsupported parameter that may be ignored.
+      const normalizedTerm = query.toLocaleLowerCase("pt-BR");
+      const results = payloads.flatMap((payload, index) => (payload.results || [])
         .filter(item => item.media_type !== "person")
         .map(item => ({
           id: String(item.id),
-          type: item.media_type || (type === "movie" ? "movie" : "tv"),
+          type: item.media_type || (endpoints[index] === "movie" ? "movie" : endpoints[index] === "tv" ? "tv" : "movie"),
           title: item.title || item.name || "",
+          original_title: item.original_title || item.original_name || "",
           overview: item.overview || "",
           poster_path: item.poster_path || null,
           backdrop_path: item.backdrop_path || null,
           release_date: item.release_date || item.first_air_date || null,
           vote_average: item.vote_average ?? null,
-        }));
-      return json({ provider: "tmdb", page: payload.page || 1, total_results: payload.total_results || 0, results });
+          genre_ids: item.genre_ids || [],
+        })))
+        .filter(item => !hasFilters || [
+          item.title, item.original_title, item.overview,
+        ].some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedTerm)));
+      const unique = [...new Map(results.map(item => [`${item.type}:${item.id}`, item])).values()];
+      return json({ provider: "tmdb", page: 1, total_results: unique.length, results: unique });
     }
 
     const tvRoute = url.pathname.match(/^\/api\/tv\/(\d+)(?:\/season\/(\d+))?$/);

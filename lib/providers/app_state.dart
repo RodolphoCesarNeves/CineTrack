@@ -20,6 +20,8 @@ class AppState extends ChangeNotifier {
   }
 
   static const _themeKey = 'cinetrack.theme_mode.v1';
+  static const _accentKey = 'cinetrack.accent_color.v1';
+  static const defaultAccentColor = 0xFFE53935;
   static const _traktKey = 'cinetrack.api.trakt';
   static const _tombstonesKey = 'cinetrack.backup.tombstones.v1';
 
@@ -32,6 +34,7 @@ class AppState extends ChangeNotifier {
 
   late final Future<void> ready;
   ThemeMode themeMode = ThemeMode.dark;
+  int accentColorValue = defaultAccentColor;
   int selectedTab = 0;
   bool isLoading = true;
   String? persistenceError;
@@ -76,6 +79,7 @@ class AppState extends ChangeNotifier {
         ..addAll((jsonDecode(prefs.getString(_tombstonesKey) ?? '[]') as List)
             .whereType<Map>().map((row) => Map<String, dynamic>.from(row)));
       _linkedBackupPath = prefs.getString('cinetrack.backup.linked_path.v1');
+      accentColorValue = prefs.getInt(_accentKey) ?? defaultAccentColor;
       final savedTheme = prefs.getString(_themeKey);
       if (savedTheme == ThemeMode.light.name) themeMode = ThemeMode.light;
       if (savedTheme == ThemeMode.dark.name) themeMode = ThemeMode.dark;
@@ -161,7 +165,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     final item = _items[index];
     final seasons = item.seasons.map((season) => season.id != seasonId ? season :
-      season.copyWith(episodes: season.episodes.map((episode) => episode.copyWith(isWatched: watched)).toList())).toList();
+      season.copyWith(episodes: season.episodes.map((episode) => episode.isReleased ? episode.copyWith(isWatched: watched) : episode).toList())).toList();
     final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
     final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
     _items[index] = item.copyWith(seasons: seasons, watchedEpisodes: watchedCount, totalEpisodes: total, updatedAt: DateTime.now().toUtc());
@@ -169,7 +173,27 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> searchMedia(String query, {String type = 'multi'}) async {
+  Future<void> markSeriesWatched(String mediaId, bool watched) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) return;
+    final item = _items[index];
+    final seasons = item.seasons.map((season) => season.copyWith(
+      episodes: season.episodes.map((episode) =>
+        episode.isReleased ? episode.copyWith(isWatched: watched) : episode).toList(),
+    )).toList();
+    final watchedCount = seasons.fold(0, (sum, season) => sum + season.watchedCount);
+    final total = seasons.fold(0, (sum, season) => sum + season.episodes.length);
+    _items[index] = item.copyWith(
+      seasons: seasons,
+      watchedEpisodes: watchedCount,
+      totalEpisodes: total,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> searchMedia(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
     final term = query.trim();
     if (term.isEmpty) {
       searchResults = const [];
@@ -190,12 +214,13 @@ class AppState extends ChangeNotifier {
         );
         _mediaRepository = repository;
       }
-      final response = await repository.search(term, type: type);
+      final response = await repository.search(term, type: type, year: year, genreId: genreId, certification: certification);
       searchResults = response == null
           ? const []
           : repository.normalizeResults(response, requestedType: type);
       if (searchResults.isEmpty) {
         searchError = switch (response?['_error']) {
+          'configuration' => 'O catálogo não está configurado no servidor. Verifique o secret TMDB_API_KEY no Cloudflare.',
           'authentication' => 'A autenticação do catálogo está indisponível. Tente novamente mais tarde.',
           'rateLimited' => 'O catálogo recebeu muitas solicitações. Aguarde um pouco e tente novamente.',
           'timeout' => 'O catálogo demorou para responder. Verifique a conexão e tente novamente.',
@@ -211,6 +236,13 @@ class AppState extends ChangeNotifier {
       isSearching = false;
       notifyListeners();
     }
+  }
+
+  Future<void> setAccentColor(int value) async {
+    accentColorValue = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_accentKey, value);
   }
 
   Future<void> toggleTheme() async {

@@ -17,7 +17,9 @@ test("health does not depend on TMDB credentials", async () => {
   globalThis.fetch = () => assert.fail("health must not call TMDB");
   const response = await call("/health", {});
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: "ok", service: "cinetrack" });
+  assert.deepEqual(await response.json(), { status: "ok", service: "cinetrack", providers: { tmdb: false } });
+  const configured = await call("/health", env);
+  assert.deepEqual(await configured.json(), { status: "ok", service: "cinetrack", providers: { tmdb: true } });
 });
 
 test("search uses the Bearer token and returns safe catalogue fields", async () => {
@@ -50,13 +52,62 @@ test("search uses the Bearer token and returns safe catalogue fields", async () 
     id: "603",
     type: "movie",
     title: "Matrix",
+    original_title: "",
     overview: "Sinopse",
     poster_path: "/matrix.jpg",
     backdrop_path: null,
     release_date: "1999-03-31",
     vote_average: 8.2,
+    genre_ids: [],
   });
   assert.equal(JSON.stringify(body).includes(env.TMDB_API_KEY), false);
+});
+
+test("search applies year, genre and Brazilian age certification through TMDB discover", async () => {
+  let upstreamUrl;
+  globalThis.fetch = async url => {
+    upstreamUrl = new URL(url);
+    return Response.json({ page: 1, total_results: 2, results: [{
+      id: 603,
+      title: "Matrix",
+      overview: "Sinopse",
+      poster_path: "/matrix.jpg",
+      release_date: "1999-03-31",
+      vote_average: 8.2,
+      genre_ids: [878],
+    }, {
+      id: 604,
+      title: "Outro filme",
+      overview: "Uma história diferente",
+      release_date: "1999-03-31",
+      vote_average: 7.1,
+      genre_ids: [878],
+    }] });
+  };
+
+  const response = await call("/api/search?q=matrix&type=movie&year=1999&genre=878&certification=16");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(upstreamUrl.pathname, "/3/discover/movie");
+  assert.equal(upstreamUrl.searchParams.has("with_text_query"), false);
+  assert.equal(upstreamUrl.searchParams.get("primary_release_year"), "1999");
+  assert.equal(upstreamUrl.searchParams.get("with_genres"), "878");
+  assert.equal(upstreamUrl.searchParams.get("certification_country"), "BR");
+  assert.equal(upstreamUrl.searchParams.get("certification"), "16");
+  assert.equal(body.results.length, 1);
+  assert.equal(body.results[0].title, "Matrix");
+  assert.deepEqual(body.results[0].genre_ids, [878]);
+});
+
+test("multi search with filters queries both movie and TV catalogues", async () => {
+  const paths = [];
+  globalThis.fetch = async url => {
+    paths.push(new URL(url).pathname);
+    return Response.json({ results: [] });
+  };
+  const response = await call("/api/search?q=matrix&type=multi&year=1999");
+  assert.equal(response.status, 200);
+  assert.deepEqual(paths, ["/3/discover/movie", "/3/discover/tv"]);
 });
 
 test("TV detail and season routes are restricted to numeric IDs", async () => {

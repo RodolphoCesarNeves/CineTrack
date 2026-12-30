@@ -8,16 +8,20 @@ import 'home_shell.dart';
 class WatchScreen extends StatelessWidget {
   const WatchScreen({super.key});
   @override
-  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) => ListView(
+  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
+    final orderedSeries = [...state.series]..sort((a, b) => (b.isFavorite ? 1 : 0).compareTo(a.isFavorite ? 1 : 0));
+    return ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const Text('CineTrack', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+      const Text('TV Shows', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Text('Suas séries favoritas e acompanhadas aparecem aqui.'),
       const SizedBox(height: 20),
       const _SectionTitle('Próximos episódios'),
-      ...state.series.map((item) => Card(
+      ...orderedSeries.map((item) => Card(
         child: ExpansionTile(
           key: ValueKey('series-${item.id}'),
-          title: Text(item.title),
+          title: Row(children: [Expanded(child: Text(item.title)), if (item.isFavorite) const Icon(Icons.favorite, color: Colors.pinkAccent, size: 16)]),
           subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
           onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
           children: [
@@ -31,17 +35,31 @@ class WatchScreen extends StatelessWidget {
                 subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
                 trailing: IconButton(
                   tooltip: 'Alternar temporada completa',
-                  icon: Icon(season.episodes.isNotEmpty && season.watchedCount == season.episodes.length
-                    ? Icons.check_circle : Icons.done_all),
-                  onPressed: season.episodes.isEmpty ? null : () => state.markSeasonWatched(
-                    item.id, season.id, season.watchedCount != season.episodes.length),
+                  icon: Icon(
+                    season.episodes.where((episode) => episode.isReleased).isNotEmpty &&
+                    season.episodes.where((episode) => episode.isReleased).every((episode) => episode.isWatched)
+                      ? Icons.check_circle : Icons.done_all,
+                  ),
+                  onPressed: !season.episodes.any((episode) => episode.isReleased)
+                    ? null
+                    : () => state.markSeasonWatched(
+                      item.id,
+                      season.id,
+                      season.episodes.where((episode) => episode.isReleased).any((episode) => !episode.isWatched),
+                    ),
                 ),
-                children: season.episodes.map((episode) => CheckboxListTile(
-                  value: episode.isWatched,
-                  title: Text('E${episode.number}: ${episode.name}'),
-                  subtitle: episode.airDate == null ? null : Text(episode.airDate!),
-                  onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
-                )).toList(),
+                children: season.episodes.map((episode) => episode.isReleased
+                  ? CheckboxListTile(
+                      value: episode.isWatched,
+                      title: Text('E${episode.number}: ${episode.name}'),
+                      subtitle: episode.airDate == null ? null : Text(episode.airDate!),
+                      onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
+                    )
+                  : ListTile(
+                      title: Text('E${episode.number}: ${episode.name}'),
+                      subtitle: Text(episode.airDate == null ? 'Data de lançamento indisponível' : 'Lançamento: ${episode.airDate}'),
+                      trailing: const Chip(label: Text('Não lançado')),
+                    )).toList(),
               )),
           ],
         ),
@@ -53,7 +71,8 @@ class WatchScreen extends StatelessWidget {
       else
         ...state.series.where((item) => item.watchedEpisodes == 0).map((item) => MediaTile(title: item.title, subtitle: 'Ainda não iniciada')),
     ],
-  ));
+  );
+  });
 }
 
 class MoviesScreen extends StatelessWidget {
@@ -93,6 +112,29 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _controller = TextEditingController();
+  String _type = 'multi';
+  int? _year;
+  int? _genreId;
+  String _certification = 'Todos';
+  String _sort = 'popular';
+
+  static const _genres = <String, int?>{
+    'Todos': null,
+    'Ação': 28,
+    'Aventura': 12,
+    'Animação': 16,
+    'Comédia': 35,
+    'Crime': 80,
+    'Documentário': 99,
+    'Drama': 18,
+    'Família': 10751,
+    'Fantasia': 14,
+    'Ficção científica': 878,
+    'Mistério': 9648,
+    'Romance': 10749,
+    'Suspense': 53,
+    'Terror': 27,
+  };
 
   @override
   void dispose() {
@@ -102,137 +144,368 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _search() async {
     FocusScope.of(context).unfocus();
-    await context.read<AppState>().searchMedia(_controller.text);
+    await context.read<AppState>().searchMedia(
+      _controller.text,
+      type: _type,
+      year: _year,
+      genreId: _genreId,
+      certification: _certification == 'Todos' ? null : _certification,
+    );
   }
 
-  void _showDetails(MediaItem item) {
-    showModalBottomSheet<void>(
+  Future<void> _ensureInLibrary(MediaItem item) async {
+    final state = context.read<AppState>();
+    if (!state.items.any((entry) => entry.id == item.id)) {
+      await state.addMedia(item);
+    }
+  }
+
+  Future<void> _toggleFavorite(MediaItem item) async {
+    final state = context.read<AppState>();
+    await _ensureInLibrary(item);
+    final saved = state.items.firstWhere((entry) => entry.id == item.id);
+    await state.toggleFavorite(saved.id);
+  }
+
+  Future<void> _addToList(MediaItem item) async {
+    final state = context.read<AppState>();
+    await _ensureInLibrary(item);
+    if (!mounted) return;
+    if (state.userLists.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Crie uma lista na aba Listas antes de adicionar títulos.')),
+      );
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Adicionar a uma lista'),
+        children: state.userLists.map((list) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, list['id'] as String),
+          child: Text(list['name'] as String),
+        )).toList(),
+      ),
+    );
+    if (selected != null) {
+      final ids = state.itemsInList(selected).map((entry) => entry.id).toSet();
+      if (!ids.contains(item.id)) await state.toggleItemInList(selected, item.id);
+    }
+  }
+
+  Future<void> _showDetails(MediaItem item) async {
+    await _ensureInLibrary(item);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item.title, style: Theme.of(sheetContext).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text('${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}'),
-              if (item.rating != null) ...[
-                const SizedBox(height: 8),
-                Text('Avaliação TMDB: ${item.rating!.toStringAsFixed(1)}/10'),
-              ],
-              const SizedBox(height: 16),
-              Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview),
-              const SizedBox(height: 16),
-              Consumer<AppState>(builder: (context, state, _) {
-                final saved = state.items.where((entry) => entry.id == item.id);
-                final currentRating = saved.isEmpty ? null : saved.first.personalRating;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Sua avaliação'),
-                    Row(
-                      children: List.generate(5, (index) => IconButton(
-                        tooltip: 'Avaliar com ${index + 1} estrelas',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () async {
-                          await state.addMedia(item);
-                          await state.rateMedia(item.id, index + 1);
-                        },
-                        icon: Icon(
-                          index < (currentRating ?? 0) ? Icons.star : Icons.star_border,
-                          color: Colors.amber,
-                        ),
-                      )),
+      useSafeArea: true,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .88,
+        minChildSize: .55,
+        maxChildSize: .96,
+        builder: (context, controller) => Consumer<AppState>(
+          builder: (context, current, _) {
+            final saved = current.items.firstWhere((entry) => entry.id == item.id);
+            return ListView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+              children: [
+                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey, borderRadius: BorderRadius.circular(4)))),
+                const SizedBox(height: 16),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 112,
+                      height: 168,
+                      child: saved.posterUrl == null
+                        ? const ColoredBox(color: Colors.black26, child: Icon(Icons.movie, size: 42))
+                        : Image.network(saved.posterUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26, child: Icon(Icons.broken_image))),
                     ),
-                    if (currentRating != null)
-                      Text('Sua nota: $currentRating/5'),
-                  ],
-                );
-              }),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () async {
-                  await context.read<AppState>().addMedia(item);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Título adicionado à sua biblioteca.')),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Adicionar à biblioteca'),
-              ),
-            ],
-          ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(saved.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Text('${saved.type == MediaType.series ? 'Série' : 'Filme'} • ${saved.year ?? 'Ano indisponível'}'),
+                    const SizedBox(height: 8),
+                    if (saved.rating != null) Text('Nota TMDB: ${saved.rating!.toStringAsFixed(1)}/10'),
+                    Text('Nota IMDb: indisponível', style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      IconButton(
+                        tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
+                        onPressed: () => current.toggleFavorite(saved.id),
+                        icon: Icon(saved.isFavorite ? Icons.favorite : Icons.favorite_border, color: saved.isFavorite ? Colors.pinkAccent : null),
+                      ),
+                      IconButton(tooltip: 'Adicionar a uma lista', onPressed: () => _addToList(saved), icon: const Icon(Icons.playlist_add)),
+                    ]),
+                  ])),
+                ]),
+                const SizedBox(height: 18),
+                DefaultTabController(
+                  length: saved.type == MediaType.series ? 2 : 1,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TabBar(
+                      tabs: [
+                        const Tab(text: 'Sobre'),
+                        if (saved.type == MediaType.series) const Tab(text: 'Episódios'),
+                      ],
+                    ),
+                    SizedBox(
+                      height: saved.type == MediaType.series ? 460 : 300,
+                      child: TabBarView(children: [
+                        ListView(padding: const EdgeInsets.only(top: 14), children: [
+                          const Text('Sinopse', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          Text(saved.overview.isEmpty ? 'Sinopse indisponível.' : saved.overview),
+                          const SizedBox(height: 16),
+                          Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreName).join(', ')}'),
+                          const SizedBox(height: 12),
+                          if (saved.rating != null) Text('Avaliação do catálogo (TMDB): ${saved.rating!.toStringAsFixed(1)}/10'),
+                          const SizedBox(height: 12),
+                          const Text('Sua avaliação'),
+                          Wrap(spacing: 2, children: List.generate(5, (index) => IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => current.rateMedia(saved.id, index + 1),
+                            icon: Icon(index < (saved.personalRating ?? 0) ? Icons.star : Icons.star_border, color: Colors.amber),
+                          ))),
+                          Text(saved.personalRating == null ? 'Ainda não avaliado' : '${saved.personalRating}/5 estrelas'),
+                        ]),
+                        if (saved.type == MediaType.series)
+                          ListView(padding: const EdgeInsets.only(top: 8), children: [
+                            Row(children: [
+                              const Expanded(child: Text('Temporadas e episódios', style: TextStyle(fontWeight: FontWeight.bold))),
+                              TextButton(
+                                onPressed: saved.seasons.isEmpty ? null : () => current.markSeriesWatched(
+                                  saved.id, saved.seasons.any((s) => s.episodes.any((e) => e.isReleased && !e.isWatched)),
+                                ),
+                                child: const Text('Marcar série'),
+                              ),
+                            ]),
+                            if (current.isLoadingSeasons(saved.id))
+                              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                            else if (saved.seasons.isEmpty)
+                              OutlinedButton.icon(
+                                onPressed: () => current.loadSeasons(saved.id),
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Carregar temporadas'),
+                              )
+                            else
+                              ...saved.seasons.map((season) => ExpansionTile(
+                                title: Text(season.name),
+                                subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
+                                trailing: IconButton(
+                                  tooltip: 'Marcar episódios lançados da temporada',
+                                  onPressed: season.episodes.any((episode) => episode.isReleased)
+                                    ? () => current.markSeasonWatched(saved.id, season.id,
+                                      season.episodes.any((episode) => episode.isReleased && !episode.isWatched))
+                                    : null,
+                                  icon: const Icon(Icons.done_all),
+                                ),
+                                children: season.episodes.map((episode) => ListTile(
+                                  title: Text('E${episode.number}: ${episode.name}'),
+                                  subtitle: Text(episode.airDate == null ? 'Data de lançamento indisponível' : 'Lançamento: ${episode.airDate}'),
+                                  trailing: episode.isReleased
+                                    ? Checkbox(value: episode.isWatched, onChanged: (_) => current.toggleEpisodeWatched(saved.id, season.id, episode.id))
+                                    : const Chip(label: Text('Não lançado')),
+                                )).toList(),
+                              )),
+                          ]),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
+  String _genreName(int id) {
+    for (final entry in _genres.entries) {
+      if (entry.value == id) return entry.key;
+    }
+    return 'Outro';
+  }
+
+  List<MediaItem> _sorted(List<MediaItem> items) {
+    final result = [...items];
+    if (_sort == 'title') {
+      result.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    } else if (_sort == 'rating') {
+      result.sort((a, b) => (b.rating ?? -1).compareTo(a.rating ?? -1));
+    } else if (_sort == 'newest') {
+      result.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+    }
+    return result;
+  }
+
+  Widget _filter<T>({
+    required String label,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) => SizedBox(
+    width: 148,
+    child: DropdownButtonFormField<T>(
+      value: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
+      items: items,
+      onChanged: onChanged,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Consumer<AppState>(
-    builder: (context, state, _) => ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const _SectionTitle('Explorar'),
-        TextField(
-          controller: _controller,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _search(),
-          decoration: InputDecoration(
-            hintText: 'Buscar séries e filmes',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              tooltip: 'Pesquisar',
-              onPressed: state.isSearching ? null : _search,
-              icon: const Icon(Icons.arrow_forward),
+    builder: (context, state, _) {
+      final results = _sorted(state.searchResults);
+      return ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Row(children: [
+            const Expanded(child: _SectionTitle('Explorar')),
+            Text('${results.length} resultados', style: Theme.of(context).textTheme.bodySmall),
+          ]),
+          TextField(
+            controller: _controller,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(
+              hintText: 'Buscar filmes e séries',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'Pesquisar',
+                onPressed: state.isSearching ? null : _search,
+                icon: const Icon(Icons.search),
+              ),
+              filled: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             ),
-            filled: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
           ),
-        ),
-        const SizedBox(height: 20),
-        if (state.isSearching)
-          const Center(child: Padding(
-            padding: EdgeInsets.all(28),
-            child: CircularProgressIndicator(),
-          ))
-        else if (state.searchError != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Column(
-              children: [
-                const Icon(Icons.search_off, size: 42),
-                const SizedBox(height: 8),
-                Text(state.searchError!, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(onPressed: _search, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _filter<String>(
+              label: 'Tipo',
+              value: _type,
+              items: const [
+                DropdownMenuItem(value: 'multi', child: Text('Todos')),
+                DropdownMenuItem(value: 'movie', child: Text('Filmes')),
+                DropdownMenuItem(value: 'tv', child: Text('Séries')),
               ],
+              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_controller.text.trim().isNotEmpty) _search(); },
             ),
-          )
-        else if (state.searchResults.isNotEmpty) ...[
-          const _SectionTitle('Resultados'),
-          ...state.searchResults.map((item) => MediaTile(
-            title: item.title,
-            subtitle: '${item.type == MediaType.series ? 'Série' : 'Filme'} • ${item.year ?? 'Ano indisponível'}${item.rating == null ? '' : ' • ${item.rating!.toStringAsFixed(1)}/10'}',
-            onTap: () => _showDetails(item),
-            trailing: IconButton(
-              tooltip: 'Adicionar à biblioteca',
-              icon: const Icon(Icons.add_circle_outline),
-              onPressed: () => state.addMedia(item),
+            _filter<int?>(
+              label: 'Ano',
+              value: _year,
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('Todos')),
+                ...List.generate(DateTime.now().year - 1949, (i) => DateTime.now().year - i)
+                  .map((year) => DropdownMenuItem<int?>(value: year, child: Text('$year'))),
+              ],
+              onChanged: (value) { setState(() => _year = value); if (_controller.text.trim().isNotEmpty) _search(); },
             ),
-          )),
-        ] else
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 28),
-            child: Text('Pesquise um filme ou uma série para encontrar títulos no catálogo.'),
-          ),
-      ],
-    ),
+            _filter<int?>(
+              label: 'Gênero',
+              value: _genreId,
+              items: _genres.entries.map((entry) => DropdownMenuItem<int?>(value: entry.value, child: Text(entry.key))).toList(),
+              onChanged: (value) { setState(() => _genreId = value); if (_controller.text.trim().isNotEmpty) _search(); },
+            ),
+            _filter<String>(
+              label: 'Classificação',
+              value: _certification,
+              items: const ['Todos', 'L', '10', '12', '14', '16', '18']
+                .map((value) => DropdownMenuItem(value: value, child: Text(value == 'Todos' ? value : value == 'L' ? 'Livre' : '$value anos'))
+                ).toList(),
+              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_controller.text.trim().isNotEmpty) _search(); },
+            ),
+            _filter<String>(
+              label: 'Ordenar',
+              value: _sort,
+              items: const [
+                DropdownMenuItem(value: 'popular', child: Text('Popularidade')),
+                DropdownMenuItem(value: 'title', child: Text('Nome A–Z')),
+                DropdownMenuItem(value: 'rating', child: Text('Maior nota')),
+                DropdownMenuItem(value: 'newest', child: Text('Mais recentes')),
+              ],
+              onChanged: (value) => setState(() => _sort = value ?? 'popular'),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          if (state.isSearching)
+            const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+          else if (state.searchError != null)
+            Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(children: [
+              const Icon(Icons.cloud_off_outlined, size: 44),
+              const SizedBox(height: 8),
+              Text(state.searchError!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(onPressed: _search, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
+            ])))
+          else if (results.isEmpty)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Pesquise para encontrar filmes e séries.')))
+          else
+            LayoutBuilder(builder: (context, constraints) {
+              final columns = (constraints.maxWidth / 145).floor().clamp(2, 6).toInt();
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: results.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: .57,
+                ),
+                itemBuilder: (context, index) {
+                  final item = results[index];
+                  final matches = state.items.where((entry) => entry.id == item.id).toList(growable: false);
+                  final saved = matches.isEmpty ? null : matches.first;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _showDetails(item),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Stack(children: [
+                        Positioned.fill(child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: item.posterUrl == null
+                            ? const ColoredBox(color: Colors.black26, child: Icon(Icons.movie, size: 44))
+                            : Image.network(item.posterUrl!, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26, child: Icon(Icons.broken_image))),
+                        )),
+                        Positioned(top: 2, right: 2, child: Row(children: [
+                          IconButton.filledTonal(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: saved?.isFavorite == true ? 'Remover favorito' : 'Favoritar',
+                            onPressed: () => _toggleFavorite(item),
+                            icon: Icon(saved?.isFavorite == true ? Icons.favorite : Icons.favorite_border, color: saved?.isFavorite == true ? Colors.pinkAccent : null),
+                          ),
+                          IconButton.filledTonal(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Adicionar a uma lista',
+                            onPressed: () => _addToList(item),
+                            icon: const Icon(Icons.playlist_add),
+                          ),
+                        ])),
+                      ])),
+                      const SizedBox(height: 5),
+                      Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text('${item.year ?? 'Ano n/d'} • ${item.type == MediaType.series ? 'Série' : 'Filme'}',
+                        style: Theme.of(context).textTheme.bodySmall, maxLines: 1),
+                    ]),
+                  );
+                },
+              );
+            }),
+        ],
+      );
+    },
   );
 }
 
@@ -353,8 +626,22 @@ class ProfileScreen extends StatelessWidget {
           ),
         )),
       const SizedBox(height: 16),
-      ListTile(leading: const Icon(Icons.palette_outlined), title: const Text('Alternar tema claro/escuro'),
-        trailing: Switch(value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme())),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Aparência', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tema escuro'),
+          value: state.themeMode == ThemeMode.dark, onChanged: (_) => state.toggleTheme()),
+        const SizedBox(height: 8),
+        const Text('Cor de destaque'),
+        const SizedBox(height: 10),
+        Wrap(spacing: 12, children: [
+          for (final color in const [0xFFE53935, 0xFFF5C518, 0xFF6750A4, 0xFF00897B, 0xFF1976D2, 0xFFEC407A])
+            InkWell(onTap: () => state.setAccentColor(color), borderRadius: BorderRadius.circular(24),
+              child: Container(width: 34, height: 34, decoration: BoxDecoration(
+                color: Color(color), shape: BoxShape.circle,
+                border: Border.all(color: state.accentColorValue == color ? Colors.white : Colors.transparent, width: 3),
+              ), child: state.accentColorValue == color ? const Icon(Icons.check, color: Colors.white, size: 18) : null)),
+        ]),
+      ]))),
       ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Configurações e APIs'), onTap: () => _showApiSettings(context)),
       const SizedBox(height: 16),
       const _SectionTitle('Backup e sincronização'),
@@ -393,54 +680,23 @@ class ProfileScreen extends StatelessWidget {
 }
 
 Future<void> _showApiSettings(BuildContext context) async {
-  final trakt = TextEditingController();
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Integrações de catálogo'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: trakt,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Trakt Client ID', helperText: 'Identificador público do app para a busca alternativa.'),
-            ),
-            const SizedBox(height: 8),
-            const Text('A busca principal usa o Worker do CineTrack. A conexão da conta Trakt usará OAuth PKCE quando o callback do app estiver configurado.'),
-          ],
-        ),
+      title: const Text('Catálogo conectado'),
+      content: const Text(
+        'O CineTrack consulta o catálogo TMDB pelo Worker seguro do aplicativo. '
+        'As credenciais do provedor ficam no backend e não precisam ser preenchidas neste aparelho. '
+        'Quando uma fonte alternativa estiver habilitada no servidor, ela será utilizada automaticamente.',
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
         FilledButton(
-          onPressed: () async {
-            try {
-              await context.read<AppState>().saveApiCredentials(
-                traktClientId: trakt.text,
-              );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Chaves salvas com segurança.')),
-                );
-              }
-            } catch (_) {
-              if (dialogContext.mounted) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Não foi possível salvar as chaves.')),
-                );
-              }
-            }
-          },
-          child: const Text('Salvar'),
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Entendi'),
         ),
       ],
     ),
   );
-  trakt.dispose();
 }
 
 class _SectionTitle extends StatelessWidget {
