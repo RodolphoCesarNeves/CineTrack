@@ -57,8 +57,9 @@ class HomeShell extends StatelessWidget {
 }
 
 class MediaTile extends StatelessWidget {
-  const MediaTile({super.key, required this.title, required this.subtitle, this.progress, this.onTap, this.trailing});
+  const MediaTile({super.key, required this.title, required this.subtitle, this.posterUrl, this.progress, this.onTap, this.trailing});
   final String title, subtitle;
+  final String? posterUrl;
   final double? progress;
   final VoidCallback? onTap;
   final Widget? trailing;
@@ -68,12 +69,10 @@ class MediaTile extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: ListTile(
-        leading: Container(width: 48, height: 68,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary.withValues(alpha: .3), AppTheme.yellow.withValues(alpha: .12)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(Icons.movie_creation_outlined, color: Theme.of(context).colorScheme.primary)),
+        leading: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 78,
+          child: posterUrl == null || posterUrl!.isEmpty
+            ? Container(decoration: BoxDecoration(gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary.withValues(alpha: .3), AppTheme.yellow.withValues(alpha: .12)])), child: Icon(Icons.movie_creation_outlined, color: Theme.of(context).colorScheme.primary))
+            : Image.network(posterUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Colors.black26, child: const Icon(Icons.broken_image_outlined))))),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(subtitle),
