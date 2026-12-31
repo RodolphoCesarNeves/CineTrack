@@ -605,12 +605,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                               final state = context.read<AppState>();
                               await _ensureInLibrary(item);
                               if (item.type == MediaType.series) {
-                                final current = state.items.firstWhere((entry) => entry.id == item.id);
-                                if (current.isTracked) {
-                                  await state.toggleSeriesTracking(item.id);
-                                } else {
-                                  await state.toggleSeriesTracking(item.id);
-                                }
+                                await state.toggleSeriesTracking(item.id);
                               } else {
                                 await state.toggleWatchlist(item.id);
                               }
