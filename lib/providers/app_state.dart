@@ -51,6 +51,7 @@ class AppState extends ChangeNotifier {
 
   List<MediaItem> get items => List.unmodifiable(_items);
   List<MediaItem> get series => _items.where((e) => e.type == MediaType.series).toList();
+  List<MediaItem> get trackedSeries => _items.where((e) => e.type == MediaType.series && e.isTracked).toList();
   List<MediaItem> get movies => _items.where((e) => e.type == MediaType.movie).toList();
   List<MediaItem> get favorites => _items.where((e) => e.isFavorite).toList();
   List<MediaItem> get watchlist => _items.where((e) => e.isWatchlisted).toList();
@@ -338,7 +339,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> startSeries(String id) => _replace(id, (e) => e.type == MediaType.series
-      ? e.copyWith(isStarted: true) : e);
+      ? e.copyWith(isStarted: true, isTracked: true) : e);
+
+  Future<void> toggleSeriesTracking(String id) => _replace(id, (item) =>
+      item.type == MediaType.series ? item.copyWith(isTracked: !item.isTracked) : item);
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
   Future<void> toggleWatchlist(String id) => _replace(id, (e) => e.copyWith(isWatchlisted: !e.isWatchlisted));
@@ -353,6 +357,7 @@ class AppState extends ChangeNotifier {
     _items.add(item.copyWith(
       createdAt: item.createdAt ?? now,
       updatedAt: item.updatedAt ?? now,
+      isTracked: item.type == MediaType.series ? true : item.isTracked,
     ));
     notifyListeners();
     await _persist();
