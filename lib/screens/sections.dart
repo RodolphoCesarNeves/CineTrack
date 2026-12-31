@@ -42,7 +42,7 @@ class WatchScreen extends StatelessWidget {
                   Text(_seriesStatusText(item),
                     style: TextStyle(color: _seriesStatusColor(item), fontWeight: FontWeight.bold)),
                 if (item.rating != null) _catalogueRating(item.rating!),
-                if (item.certification != null) _certificationBadge(item.certification!),
+                _certificationBadge(item.certification),
               ]),
               onExpansionChanged: (expanded) { if (expanded) { state.loadMediaMetadata(item.id); state.loadSeasons(item.id); } },
               children: [
@@ -178,7 +178,7 @@ class MoviesScreen extends StatelessWidget {
                   Text(item.title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                   Text('${item.year ?? 'Ano indisponível'} • ${item.runtimeMinutes == null ? 'Duração indisponível' : '${item.runtimeMinutes} min'}'),
                   if (item.rating != null) _catalogueRating(item.rating!),
-                  if (item.certification != null) _certificationBadge(item.certification!),
+                  _certificationBadge(item.certification),
                   const SizedBox(height: 5),
                   Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview, maxLines: 3, overflow: TextOverflow.ellipsis),
                   Wrap(children: [
@@ -231,7 +231,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
               if (saved.type == MediaType.series && saved.endYear != null)
                 Text('Ano de encerramento: ${saved.endYear}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
-              if (saved.certification != null) _certificationBadge(saved.certification!),
+              _certificationBadge(saved.certification),
               Wrap(children: [
                 IconButton(tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
                   onPressed: () => state.toggleFavorite(saved.id),
@@ -323,8 +323,12 @@ Widget _catalogueRating(double rating) {
     style: TextStyle(color: color, fontWeight: FontWeight.bold));
 }
 
-Widget _certificationBadge(String value) {
-  final normalized = value.trim().toUpperCase();
+Widget _certificationBadge(String? value) {
+  final normalized = value?.trim().toUpperCase() ?? '';
+  if (normalized.isEmpty) {
+    return const Text('Classificação indicativa não informada',
+      style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600));
+  }
   final color = switch (normalized) {
     'L' || 'G' || 'TV-G' => Colors.green,
     '10' || 'PG' || 'TV-PG' => Colors.blue,
