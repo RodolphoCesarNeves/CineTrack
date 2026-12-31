@@ -38,10 +38,8 @@ class WatchScreen extends StatelessWidget {
               title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
-                if (item.status != null || item.endYear != null)
-                  Text(item.status == 'Ended' || item.status == 'Canceled' || item.endYear != null
-                    ? 'SÉRIE ENCERRADA${item.endYear != null ? ' • ${item.endYear}' : ''}'
-                    : 'SÉRIE EM ANDAMENTO',
+                if (item.status != null)
+                  Text(_seriesStatusText(item),
                     style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 if (item.certification != null) _certificationBadge(item.certification!),
@@ -279,6 +277,17 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
       }),
     ),
   );
+}
+
+String _seriesStatusText(MediaItem item) {
+  final status = item.status?.toLowerCase();
+  if (status == 'ended' || status == 'canceled' || status == 'cancelled') {
+    return 'SÉRIE ENCERRADA${item.endYear != null ? ' • ${item.endYear}' : ''}';
+  }
+  if (status == 'returning series' || status == 'in production' || status == 'planned') {
+    return 'SÉRIE EM ANDAMENTO';
+  }
+  return 'STATUS INDISPONÍVEL';
 }
 
 Widget _catalogueRating(double rating) {
@@ -734,7 +743,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                 final state = context.read<AppState>();
                                 await _ensureInLibrary(item);
                                 final current = state.items.firstWhere((entry) => entry.id == item.id);
-                                if (saved?.isTracked == true || !current.isTracked) {
+                                if (saved?.isTracked == true) {
+                                  await state.toggleSeriesTracking(item.id);
+                                } else if (!current.isTracked) {
                                   await state.toggleSeriesTracking(item.id);
                                 }
                               },
