@@ -38,9 +38,8 @@ class WatchScreen extends StatelessWidget {
               title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
-                if (item.status != null)
-                  Text(_seriesStatusText(item),
-                    style: TextStyle(color: _seriesStatusColor(item), fontWeight: FontWeight.bold)),
+                Text(_seriesTrackingStatus(item),
+                  style: TextStyle(color: _seriesTrackingStatusColor(item), fontWeight: FontWeight.bold)),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 _certificationBadge(item.certification),
               ]),
@@ -49,6 +48,13 @@ class WatchScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Wrap(spacing: 2, children: [
+                    FilledButton.tonalIcon(
+                      onPressed: item.seasons.isEmpty
+                        ? null
+                        : () => state.markSeriesWatched(item.id, true),
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Marcar todos os episódios como assistidos'),
+                    ),
                     ...List.generate(5, (index) => IconButton(
                       tooltip: 'Avaliar com ${index + 1} estrelas',
                       visualDensity: VisualDensity.compact,
@@ -292,6 +298,27 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
       }),
     ),
   );
+}
+
+String _seriesTrackingStatus(MediaItem item) {
+  final released = item.seasons.expand((season) => season.episodes)
+      .where((episode) => episode.isReleased).toList();
+  final watched = released.where((episode) => episode.isWatched).length;
+  final started = item.isStarted || watched > 0;
+  final ended = const {'ended', 'canceled', 'cancelled'}
+      .contains(item.status?.toLowerCase());
+  if (!started && watched == 0) return '🟠 Ainda não iniciado';
+  if (released.isNotEmpty && watched == released.length) {
+    return ended ? '🟢 Finalizado' : '🟡 Aguardando mais episódios';
+  }
+  return '🟡 Pendente';
+}
+
+Color _seriesTrackingStatusColor(MediaItem item) {
+  final status = _seriesTrackingStatus(item);
+  if (status.contains('Ainda não iniciado')) return Colors.orange;
+  if (status.contains('Finalizado')) return Colors.green;
+  return Colors.amber;
 }
 
 Color _seriesStatusColor(MediaItem item) {
@@ -765,13 +792,28 @@ class ProfileScreen extends StatelessWidget {
             itemCount: state.favorites.length,
             itemBuilder: (context, index) {
               final item = state.favorites[index];
-              return MediaTile(
-                title: item.title,
-                subtitle: item.type == MediaType.series ? 'Série' : 'Filme',
-                trailing: IconButton(
-                  tooltip: 'Remover dos favoritos',
-                  onPressed: () => state.toggleFavorite(item.id),
-                  icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: SizedBox(
+                      width: 48, height: 68,
+                      child: item.posterUrl == null
+                        ? const ColoredBox(color: Colors.black26, child: Icon(Icons.movie_outlined))
+                        : Image.network(item.posterUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(
+                              color: Colors.black26, child: Icon(Icons.broken_image_outlined))),
+                    ),
+                  ),
+                  title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                  trailing: IconButton(
+                    tooltip: 'Remover dos favoritos',
+                    onPressed: () => state.toggleFavorite(item.id),
+                    icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+                  ),
                 ),
               );
             },
