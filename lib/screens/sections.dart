@@ -13,8 +13,6 @@ class WatchScreen extends StatelessWidget {
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
     final orderedSeries = [...state.trackedSeries]
       ..sort((a, b) => b.watchedEpisodes.compareTo(a.watchedEpisodes));
-    final unstarted = state.unstartedSeries
-      .where((item) => item.isFavorite || item.isWatchlisted).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
@@ -41,6 +39,60 @@ class WatchScreen extends StatelessWidget {
               subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
               onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
               children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Wrap(spacing: 2, children: [
+                    ...List.generate(5, (index) => IconButton(
+                      tooltip: 'Avaliar com ${index + 1} estrelas',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => state.rateMedia(item.id, index + 1),
+                      icon: Icon(index < (item.personalRating ?? 0) ? Icons.star : Icons.star_border,
+                        color: Colors.amber),
+                    )),
+                    IconButton(
+                      tooltip: item.isFavorite ? 'Remover favorito' : 'Favoritar',
+                      onPressed: () => state.toggleFavorite(item.id),
+                      icon: Icon(item.isFavorite ? Icons.favorite : Icons.favorite_border,
+                        color: item.isFavorite ? Colors.pinkAccent : null),
+                    ),
+                    IconButton(
+                      tooltip: 'Adicionar a uma lista',
+                      onPressed: () async {
+                        if (state.userLists.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Crie uma lista na aba Listas primeiro.')),
+                          );
+                          return;
+                        }
+                        final selected = await showDialog<String>(
+                          context: context,
+                          builder: (dialogContext) => SimpleDialog(
+                            title: const Text('Adicionar a uma lista'),
+                            children: state.userLists.map((list) => SimpleDialogOption(
+                              onPressed: () => Navigator.pop(dialogContext, list['id'] as String),
+                              child: Text(list['name'] as String),
+                            )).toList(),
+                          ),
+                        );
+                        if (selected != null &&
+                            !state.itemsInList(selected).any((entry) => entry.id == item.id)) {
+                          await state.toggleItemInList(selected, item.id);
+                        }
+                      },
+                      icon: const Icon(Icons.playlist_add),
+                    ),
+                    IconButton(
+                      tooltip: 'Compartilhar',
+                      onPressed: () => _shareMedia(context, item),
+                      icon: const Icon(Icons.share_outlined),
+                    ),
+                    IconButton(
+                      tooltip: 'Parar de acompanhar',
+                      onPressed: () => state.toggleSeriesTracking(item.id),
+                      icon: const Icon(Icons.check_circle, color: Colors.green),
+                    ),
+                  ]),
+                ),
                 if (item.overview.isNotEmpty)
                   Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text(item.overview)),
                 if (state.isLoadingSeasons(item.id))
