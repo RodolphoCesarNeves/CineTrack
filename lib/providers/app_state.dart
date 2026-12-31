@@ -125,6 +125,34 @@ class AppState extends ChangeNotifier {
   bool isLoadingSeasons(String id) => _loadingSeasonIds.contains(id);
   final Set<String> _loadingSeasonIds = {};
 
+  Future<void> loadMediaMetadata(String mediaId) async {
+    final index = _items.indexWhere((item) => item.id == mediaId);
+    if (index < 0) return;
+    final item = _items[index];
+    try {
+      var repository = _mediaRepository;
+      if (repository == null) {
+        final trakt = await _credentialsStore.read(_traktKey) ?? '';
+        repository = MediaRepository(client: MediaApiClient(), traktClientId: trakt);
+        _mediaRepository = repository;
+      }
+      final metadata = await repository.fetchMediaMetadata(mediaId, item.type);
+      if (metadata == null) return;
+      final current = _items.indexWhere((entry) => entry.id == mediaId);
+      if (current < 0) return;
+      _items[current] = _items[current].copyWith(
+        status: metadata['status'] as String?,
+        endYear: metadata['end_year'] as int?,
+        certification: metadata['certification'] as String?,
+        updatedAt: DateTime.now().toUtc(),
+      );
+      notifyListeners();
+      await _persist();
+    } catch (_) {
+      // Metadata is supplemental; existing catalogue information remains usable.
+    }
+  }
+
   Future<void> loadSeasons(String mediaId) async {
     final index = _items.indexWhere((item) => item.id == mediaId);
     if (index < 0 || _items[index].type != MediaType.series ||
