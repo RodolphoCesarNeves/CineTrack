@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
 import '../providers/app_state.dart';
@@ -761,4 +762,11 @@ Future<void> _runBackupAction(
       SnackBar(content: Text('Falha no backup: $error')),
     );
   }
+}
+
+Future<void> _shareMedia(BuildContext context, MediaItem item) async {
+  final kind = item.type == MediaType.series ? 'tv' : 'movie';
+  final id = item.id.startsWith('tmdb:') ? item.id.substring(5) : item.id.split(':').last;
+  final url = Uri.https('www.themoviedb.org', '/$kind/$id');
+  await Share.share('Confira \${item.title} no CineTrack: $url', subject: item.title);
 }
