@@ -67,6 +67,43 @@ class MediaRepository {
     return failure == null ? null : {'_error': failure};
   }
 
+  Future<Map<String, dynamic>?> fetchMediaMetadata(String mediaId, MediaType type) async {
+    if (!mediaId.startsWith('tmdb:')) return null;
+    final id = mediaId.substring(5);
+    final endpoint = type == MediaType.series ? '$workerBaseUrl/api/tv/$id' : '$workerBaseUrl/api/movie/$id';
+    final data = await client.getJson(endpoint);
+    if (data == null) return null;
+    String? certification;
+    if (type == MediaType.movie) {
+      final releases = _asList(_asMap(data['release_dates'])?['results']) ?? const [];
+      for (final raw in releases) {
+        final row = _asMap(raw);
+        if (row?['iso_3166_1'] == 'BR') {
+          final dates = _asList(row?['release_dates']) ?? const [];
+          for (final entry in dates) {
+            final value = _asMap(entry)?['certification']?.toString();
+            if (value != null && value.isNotEmpty) { certification = value; break; }
+          }
+        }
+        if (certification != null) break;
+      }
+    } else {
+      final ratings = _asList(_asMap(data['content_ratings'])?['results']) ?? const [];
+      for (final raw in ratings) {
+        final row = _asMap(raw);
+        if (row?['iso_3166_1'] == 'BR') {
+          certification = row?['rating']?.toString();
+          break;
+        }
+      }
+    }
+    return {
+      'status': data['status']?.toString(),
+      'end_year': _year((data['last_air_date'] ?? data['release_date'])?.toString()),
+      if (certification != null) 'certification': certification,
+    };
+  }
+
   Future<List<Season>> fetchSeasons(String mediaId) async {
     if (!mediaId.startsWith('tmdb:')) return const [];
     final showId = mediaId.substring(5);
