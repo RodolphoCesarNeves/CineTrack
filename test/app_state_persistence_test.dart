@@ -89,6 +89,32 @@ void main() {
     expect(episodes[1].isWatched, isFalse);
   });
 
+  test('starting an unstarted series moves it to in-progress and persists the state', () async {
+    final store = MemoryAppDataStore();
+    final first = AppState(dataStore: store);
+    await first.ready;
+    await first.addMedia(const MediaItem(
+      id: 'tmdb:series-start',
+      title: 'Série para começar',
+      type: MediaType.series,
+      posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+      overview: 'Sinopse da série',
+      isFavorite: true,
+    ));
+
+    expect(first.unstartedSeries, hasLength(1));
+    expect(first.inProgressSeries, isEmpty);
+
+    await first.startSeries('tmdb:series-start');
+    expect(first.unstartedSeries, isEmpty);
+    expect(first.inProgressSeries.single.isStarted, isTrue);
+
+    final restored = AppState(dataStore: store);
+    await restored.ready;
+    expect(restored.inProgressSeries.single.isStarted, isTrue);
+    expect(restored.inProgressSeries.single.posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
+  });
+
   test('watchlist is independent from favorites and watched state', () async {
     final state = AppState(dataStore: MemoryAppDataStore());
     await state.ready;
