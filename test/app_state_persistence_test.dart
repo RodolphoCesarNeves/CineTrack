@@ -89,6 +89,43 @@ void main() {
     expect(episodes[1].isWatched, isFalse);
   });
 
+  test('watchlist is independent from favorites and watched state', () async {
+    final state = AppState(dataStore: MemoryAppDataStore());
+    await state.ready;
+    await state.addMedia(const MediaItem(
+      id: 'tmdb:603', title: 'Matrix', type: MediaType.movie,
+    ));
+
+    await state.toggleWatchlist('tmdb:603');
+    expect(state.items.single.isWatchlisted, isTrue);
+    expect(state.items.single.isFavorite, isFalse);
+    expect(state.items.single.isWatched, isFalse);
+
+    await state.toggleFavorite('tmdb:603');
+    expect(state.items.single.isWatchlisted, isTrue);
+    expect(state.favorites.map((item) => item.id), ['tmdb:603']);
+
+    await state.toggleWatchlist('tmdb:603');
+    expect(state.items.single.isWatchlisted, isFalse);
+    expect(state.items.single.isFavorite, isTrue);
+  });
+
+  test('removing a title from a list does not remove the title or favorite state', () async {
+    final state = AppState(dataStore: MemoryAppDataStore());
+    await state.ready;
+    await state.addMedia(const MediaItem(
+      id: 'tmdb:603', title: 'Matrix', type: MediaType.movie, isFavorite: true,
+    ));
+    await state.createList('Favoritos pessoais');
+    final listId = state.userLists.single['id'] as String;
+    await state.toggleItemInList(listId, 'tmdb:603');
+    expect(state.itemsInList(listId), hasLength(1));
+
+    await state.toggleItemInList(listId, 'tmdb:603');
+    expect(state.itemsInList(listId), isEmpty);
+    expect(state.items.single.isFavorite, isTrue);
+  });
+
   test('removing an item is persisted', () async {
     final store = MemoryAppDataStore();
     final first = AppState(dataStore: store);
