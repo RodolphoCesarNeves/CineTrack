@@ -36,7 +36,16 @@ class WatchScreen extends StatelessWidget {
                     errorBuilder: (_, __, ___) => const SizedBox(width: 48, child: Icon(Icons.broken_image_outlined)),
                   )),
               title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
+                if (item.status != null || item.endYear != null)
+                  Text(item.status == 'Ended' || item.status == 'Canceled' || item.endYear != null
+                    ? 'SÉRIE ENCERRADA${item.endYear != null ? ' • ${item.endYear}' : ''}'
+                    : 'SÉRIE EM ANDAMENTO',
+                    style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                if (item.rating != null) _catalogueRating(item.rating!),
+                if (item.certification != null) _certificationBadge(item.certification!),
+              ]),
               onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
               children: [
                 Padding(
@@ -169,7 +178,7 @@ class MoviesScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(item.title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                  Text('\${item.year ?? 'Ano indisponível'} • \${item.runtimeMinutes == null ? 'Duração indisponível' : '\${item.runtimeMinutes} min'}'),
+                  Text('${item.year ?? 'Ano indisponível'} • ${item.runtimeMinutes == null ? 'Duração indisponível' : '${item.runtimeMinutes} min'}'),
                   if (item.rating != null) _catalogueRating(item.rating!),
                   if (item.certification != null) _certificationBadge(item.certification!),
                   const SizedBox(height: 5),
@@ -215,7 +224,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
             const SizedBox(width: 16),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(saved.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-              Text('\${saved.type == MediaType.series ? 'Série' : 'Filme'} • \${saved.year ?? 'Ano indisponível'}'),
+              Text('${saved.type == MediaType.series ? 'Série' : 'Filme'} • ${saved.year ?? 'Ano indisponível'}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
               if (saved.certification != null) _certificationBadge(saved.certification!),
               Wrap(children: [
@@ -239,7 +248,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 const SizedBox(height: 8),
                 Text(saved.overview.isEmpty ? 'Sinopse indisponível.' : saved.overview),
                 const SizedBox(height: 12),
-                Text('Gêneros: \${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
+                Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
                 if (saved.rating != null) ...[const SizedBox(height: 10), _catalogueRating(saved.rating!)],
                 const SizedBox(height: 12),
                 const Text('Sua avaliação'),
@@ -247,7 +256,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                   onPressed: () => state.rateMedia(saved.id, index + 1),
                   icon: Icon(index < (saved.personalRating ?? 0) ? Icons.star : Icons.star_border, color: Colors.amber),
                 ))),
-                Text(saved.personalRating == null ? 'Ainda não avaliado' : '\${saved.personalRating}/5 estrelas'),
+                Text(saved.personalRating == null ? 'Ainda não avaliado' : '${saved.personalRating}/5 estrelas'),
               ]),
               if (saved.type == MediaType.series) ListView(children: [
                 if (state.isLoadingSeasons(saved.id)) const Center(child: CircularProgressIndicator())
@@ -256,9 +265,9 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                   label: const Text('Carregar temporadas e episódios'))
                 else ...saved.seasons.map((season) => ExpansionTile(
                   title: Text(season.name),
-                  subtitle: Text('\${season.watchedCount}/\${season.episodes.length} episódios assistidos'),
+                  subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
                   children: season.episodes.map((episode) => CheckboxListTile(
-                    value: episode.isWatched, title: Text('E\${episode.number}: \${episode.name}'),
+                    value: episode.isWatched, title: Text('E${episode.number}: ${episode.name}'),
                     subtitle: Text(episode.airDate ?? 'Data de lançamento indisponível'),
                     onChanged: episode.isReleased ? (_) => state.toggleEpisodeWatched(saved.id, season.id, episode.id) : null,
                   )).toList(),
@@ -275,7 +284,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
 Widget _catalogueRating(double rating) {
   final color = rating >= 9 ? Colors.green : rating >= 8 ? Colors.blue :
     rating >= 7 ? Colors.amber : rating >= 5 ? Colors.orange : Colors.red;
-  return Text('Nota TMDB: \${rating.toStringAsFixed(1)}/10',
+  return Text('Nota TMDB: ${rating.toStringAsFixed(1)}/10',
     style: TextStyle(color: color, fontWeight: FontWeight.bold));
 }
 
@@ -433,7 +442,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     const SizedBox(height: 8),
                     Text('${saved.type == MediaType.series ? 'Série' : 'Filme'} • ${saved.year ?? 'Ano indisponível'}'),
                     const SizedBox(height: 8),
-                    if (saved.rating != null) Text('Nota TMDB: ${saved.rating!.toStringAsFixed(1)}/10'),
+                    if (saved.rating != null) _catalogueRating(saved.rating!),
+                    if (saved.certification != null) _certificationBadge(saved.certification!),
                     Text('Nota IMDb: indisponível', style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 10),
                     Row(children: [
@@ -472,7 +482,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           const SizedBox(height: 16),
                           Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreName).join(', ')}'),
                           const SizedBox(height: 12),
-                          if (saved.rating != null) Text('Avaliação do catálogo (TMDB): ${saved.rating!.toStringAsFixed(1)}/10'),
+                          if (saved.rating != null) _catalogueRating(saved.rating!),
+                          if (saved.certification != null) _certificationBadge(saved.certification!),
                           const SizedBox(height: 12),
                           const Text('Sua avaliação'),
                           Wrap(spacing: 2, children: List.generate(5, (index) => IconButton(
@@ -714,6 +725,20 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             onPressed: () => _addToList(item),
                             icon: const Icon(Icons.playlist_add),
                           ),
+                          if (item.type == MediaType.series)
+                            IconButton.filledTonal(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: saved?.isTracked == true ? 'Parar de acompanhar' : 'Acompanhar série',
+                              onPressed: () async {
+                                final state = context.read<AppState>();
+                                await _ensureInLibrary(item);
+                                final current = state.items.firstWhere((entry) => entry.id == item.id);
+                                if (!current.isTracked) await state.toggleSeriesTracking(item.id);
+                                else await state.toggleSeriesTracking(item.id);
+                              },
+                              icon: Icon(saved?.isTracked == true ? Icons.check_circle : Icons.tv_outlined,
+                                color: saved?.isTracked == true ? Colors.green : null),
+                            ),
                         ])),
                       ])),
                       const SizedBox(height: 5),
