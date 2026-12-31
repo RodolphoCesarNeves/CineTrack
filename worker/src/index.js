@@ -109,6 +109,9 @@ export default {
           poster_path: item.poster_path || null,
           backdrop_path: item.backdrop_path || null,
           release_date: item.release_date || item.first_air_date || null,
+          last_air_date: item.last_air_date || null,
+          status: item.status || null,
+          certification: item.certification || null,
           vote_average: item.vote_average ?? null,
           genre_ids: item.genre_ids || [],
         })))
