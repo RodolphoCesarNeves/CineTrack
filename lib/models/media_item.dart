@@ -21,6 +21,7 @@ class MediaItem {
     this.isWatched = false,
     this.isWatchlisted = false,
     this.isStarted = false,
+    this.isTracked = true,
     this.seasons = const [],
     this.createdAt,
     this.updatedAt,
@@ -35,7 +36,7 @@ class MediaItem {
   final int? personalRating;
   final List<int> genreIds;
   final int totalEpisodes, watchedEpisodes;
-  final bool isFavorite, isWatched, isWatchlisted, isStarted;
+  final bool isFavorite, isWatched, isWatchlisted, isStarted, isTracked;
   final List<Season> seasons;
   final DateTime? createdAt, updatedAt;
 
@@ -52,7 +53,7 @@ class MediaItem {
     'rating': rating, 'personal_rating': personalRating, 'genre_ids': genreIds,
     'runtime_minutes': runtimeMinutes, 'total_episodes': totalEpisodes,
     'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
-    'is_watched': isWatched, 'is_watchlisted': isWatchlisted, 'is_started': isStarted,
+    'is_watched': isWatched, 'is_watchlisted': isWatchlisted, 'is_started': isStarted, 'is_tracked': isTracked,
     'seasons': seasons.map((season) => season.toJson()).toList(),
     if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
     if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
@@ -76,6 +77,7 @@ class MediaItem {
     isWatched: json['is_watched'] as bool? ?? false,
     isWatchlisted: json['is_watchlisted'] as bool? ?? false,
     isStarted: json['is_started'] as bool? ?? false,
+    isTracked: json['is_tracked'] as bool? ?? json['type'] == 'series',
     seasons: (json['seasons'] as List? ?? const []).whereType<Map>()
         .map((row) => Season.fromJson(Map<String, dynamic>.from(row))).toList(),
     createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
@@ -92,6 +94,7 @@ class MediaItem {
     bool? isWatched,
     bool? isWatchlisted,
     bool? isStarted,
+    bool? isTracked,
     int? personalRating,
     List<int>? genreIds,
     List<Season>? seasons,
@@ -109,6 +112,7 @@ class MediaItem {
     isWatched: isWatched ?? this.isWatched,
     isWatchlisted: isWatchlisted ?? this.isWatchlisted,
     isStarted: isStarted ?? this.isStarted,
+    isTracked: isTracked ?? this.isTracked,
     seasons: seasons ?? this.seasons,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
