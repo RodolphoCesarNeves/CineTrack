@@ -35,7 +35,7 @@ async function tmdbRequest(path, env, query = {}) {
   try {
     const response = await fetch(apiUrl, {
       headers: { Authorization: `Bearer ${env.TMDB_API_KEY}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) return providerError(response.status);
     return json(await response.json());
@@ -71,8 +71,7 @@ export default {
       const endpoints = hasFilters && type === "multi"
         ? ["movie", "tv"]
         : [type === "movie" ? "movie" : type === "tv" ? "tv" : "multi"];
-      const payloads = [];
-      for (const mediaKind of endpoints) {
+      const requests = endpoints.map(async mediaKind => {
         const endpoint = hasFilters
           ? `discover/${mediaKind}`
           : mediaKind === "movie" ? "search/movie" : mediaKind === "tv" ? "search/tv" : "search/multi";
@@ -88,9 +87,13 @@ export default {
           sort_by: "popularity.desc",
         };
         const response = await tmdbRequest(endpoint, env, params);
-        if (!response.ok) return response;
-        payloads.push(await response.json());
-      }
+        if (!response.ok) return { response };
+        return { payload: await response.json() };
+      });
+      const settled = await Promise.all(requests);
+      const failed = settled.find(result => result.response);
+      if (failed) return failed.response;
+      const payloads = settled.map(result => result.payload);
       // TMDB Discover exposes structured filters, but does not document
       // "with_text_query". Apply the free-text term locally to the returned
       // Discover page instead of sending an unsupported parameter that may be ignored.
