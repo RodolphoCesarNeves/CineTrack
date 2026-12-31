@@ -40,7 +40,7 @@ class WatchScreen extends StatelessWidget {
                 Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
                 if (item.status != null)
                   Text(_seriesStatusText(item),
-                    style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                    style: TextStyle(color: _seriesStatusColor(item), fontWeight: FontWeight.bold)),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 if (item.certification != null) _certificationBadge(item.certification!),
               ]),
@@ -96,7 +96,7 @@ class WatchScreen extends StatelessWidget {
                     IconButton(
                       tooltip: 'Parar de acompanhar',
                       onPressed: () => state.toggleSeriesTracking(item.id),
-                      icon: const Icon(Icons.check_circle, color: Colors.green),
+                      icon: const Icon(Icons.bookmark, color: Colors.pinkAccent),
                     ),
                   ]),
                 ),
@@ -227,7 +227,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
               Text('${saved.type == MediaType.series ? 'Série' : 'Filme'} • ${saved.year ?? 'Ano indisponível'}'),
               if (saved.type == MediaType.series && saved.status != null)
                 Text(_seriesStatusText(saved),
-                  style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                  style: TextStyle(color: _seriesStatusColor(saved), fontWeight: FontWeight.bold)),
               if (saved.type == MediaType.series && saved.endYear != null)
                 Text('Ano de encerramento: ${saved.endYear}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
@@ -236,18 +236,19 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 IconButton(tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
                   onPressed: () => state.toggleFavorite(saved.id),
                   icon: Icon(saved.isFavorite ? Icons.favorite : Icons.favorite_border, color: saved.isFavorite ? Colors.pinkAccent : null)),
-                IconButton(tooltip: saved.isWatchlisted ? 'Remover de assistir depois' : 'Assistir depois',
-                  onPressed: () => state.toggleWatchlist(saved.id),
-                  icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border)),
-                IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, saved),
-                  icon: const Icon(Icons.share_outlined)),
                 if (saved.type == MediaType.series)
                   IconButton(
                     tooltip: saved.isTracked ? 'Parar de acompanhar' : 'Acompanhar série',
                     onPressed: () => state.toggleSeriesTracking(saved.id),
-                    icon: Icon(saved.isTracked ? Icons.check_circle : Icons.tv_outlined,
-                      color: saved.isTracked ? Colors.green : null),
-                  ),
+                    icon: Icon(saved.isTracked ? Icons.bookmark : Icons.bookmark_border,
+                      color: saved.isTracked ? Colors.pinkAccent : null),
+                  )
+                else
+                  IconButton(tooltip: saved.isWatchlisted ? 'Remover de assistir depois' : 'Assistir depois',
+                    onPressed: () => state.toggleWatchlist(saved.id),
+                    icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border)),
+                IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, saved),
+                  icon: const Icon(Icons.share_outlined)),
               ]),
             ])),
           ]),
@@ -291,6 +292,17 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
       }),
     ),
   );
+}
+
+Color _seriesStatusColor(MediaItem item) {
+  final status = item.status?.toLowerCase();
+  if (status == 'ended' || status == 'canceled' || status == 'cancelled') {
+    return Colors.redAccent;
+  }
+  if (status == 'returning series' || status == 'in production' || status == 'planned') {
+    return Colors.green;
+  }
+  return Colors.amber;
 }
 
 String _seriesStatusText(MediaItem item) {
@@ -586,13 +598,27 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           ),
                           IconButton.filledTonal(
                             visualDensity: VisualDensity.compact,
-                            tooltip: saved?.isWatchlisted == true ? 'Remover de assistir depois' : 'Assistir depois',
+                            tooltip: item.type == MediaType.series
+                              ? (saved?.isTracked == true ? 'Parar de acompanhar' : 'Acompanhar série')
+                              : (saved?.isWatchlisted == true ? 'Remover de assistir depois' : 'Assistir depois'),
                             onPressed: () async {
                               final state = context.read<AppState>();
                               await _ensureInLibrary(item);
-                              await state.toggleWatchlist(item.id);
+                              if (item.type == MediaType.series) {
+                                final current = state.items.firstWhere((entry) => entry.id == item.id);
+                                if (current.isTracked) {
+                                  await state.toggleSeriesTracking(item.id);
+                                } else {
+                                  await state.toggleSeriesTracking(item.id);
+                                }
+                              } else {
+                                await state.toggleWatchlist(item.id);
+                              }
                             },
-                            icon: Icon(saved?.isWatchlisted == true ? Icons.bookmark : Icons.bookmark_border),
+                            icon: Icon(item.type == MediaType.series
+                              ? (saved?.isTracked == true ? Icons.bookmark : Icons.bookmark_border)
+                              : (saved?.isWatchlisted == true ? Icons.bookmark : Icons.bookmark_border),
+                              color: item.type == MediaType.series && saved?.isTracked == true ? Colors.pinkAccent : null),
                           ),
                           IconButton.filledTonal(
                             visualDensity: VisualDensity.compact,
@@ -600,23 +626,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             onPressed: () => _addToList(item),
                             icon: const Icon(Icons.playlist_add),
                           ),
-                          if (item.type == MediaType.series)
-                            IconButton.filledTonal(
-                              visualDensity: VisualDensity.compact,
-                              tooltip: saved?.isTracked == true ? 'Parar de acompanhar' : 'Acompanhar série',
-                              onPressed: () async {
-                                final state = context.read<AppState>();
-                                await _ensureInLibrary(item);
-                                final current = state.items.firstWhere((entry) => entry.id == item.id);
-                                if (saved?.isTracked == true) {
-                                  await state.toggleSeriesTracking(item.id);
-                                } else if (!current.isTracked) {
-                                  await state.toggleSeriesTracking(item.id);
-                                }
-                              },
-                              icon: Icon(saved?.isTracked == true ? Icons.check_circle : Icons.tv_outlined,
-                                color: saved?.isTracked == true ? Colors.green : null),
-                            ),
+
                         ])),
                       ])),
                       const SizedBox(height: 5),
