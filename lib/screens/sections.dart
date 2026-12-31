@@ -662,7 +662,7 @@ class ListsScreen extends StatelessWidget {
                 key: ValueKey(listId),
                 leading: const Icon(Icons.folder_outlined),
                 title: Text(list['name'] as String),
-                subtitle: Text('${selected.length} títulos'),
+                subtitle: Text('${selectedItems.length} títulos'),
                 trailing: IconButton(
                   tooltip: 'Excluir lista',
                   icon: const Icon(Icons.delete_outline),
