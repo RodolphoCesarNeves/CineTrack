@@ -313,6 +313,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                   icon: const Icon(Icons.done_all),
                                 ),
                                 children: season.episodes.map((episode) => ListTile(
+                                  leading: episode.stillUrl == null ? null : ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Image.network(episode.stillUrl!, width: 76, height: 48, fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const SizedBox(width: 76, child: Icon(Icons.movie_outlined))),
+                                  ),
                                   title: Text('E${episode.number}: ${episode.name}'),
                                   subtitle: Text(episode.airDate == null ? 'Data de lançamento indisponível' : 'Lançamento: ${episode.airDate}'),
                                   trailing: episode.isReleased
