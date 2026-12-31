@@ -235,6 +235,13 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                   icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border)),
                 IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, saved),
                   icon: const Icon(Icons.share_outlined)),
+                if (saved.type == MediaType.series)
+                  IconButton(
+                    tooltip: saved.isTracked ? 'Parar de acompanhar' : 'Acompanhar série',
+                    onPressed: () => state.toggleSeriesTracking(saved.id),
+                    icon: Icon(saved.isTracked ? Icons.check_circle : Icons.tv_outlined,
+                      color: saved.isTracked ? Colors.green : null),
+                  ),
               ]),
             ])),
           ]),
@@ -415,150 +422,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _showDetails(MediaItem item) async {
     await _ensureInLibrary(item);
-    await context.read<AppState>().loadMediaMetadata(item.id);
     if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .88,
-        minChildSize: .55,
-        maxChildSize: .96,
-        builder: (context, controller) => Consumer<AppState>(
-          builder: (context, current, _) {
-            final saved = current.items.firstWhere((entry) => entry.id == item.id);
-            return ListView(
-              controller: controller,
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-              children: [
-                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey, borderRadius: BorderRadius.circular(4)))),
-                const SizedBox(height: 16),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 112,
-                      height: 168,
-                      child: saved.posterUrl == null
-                        ? const ColoredBox(color: Colors.black26, child: Icon(Icons.movie, size: 42))
-                        : Image.network(saved.posterUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26, child: Icon(Icons.broken_image))),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(saved.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text('${saved.type == MediaType.series ? 'Série' : 'Filme'} • ${saved.year ?? 'Ano indisponível'}'),
-                    const SizedBox(height: 8),
-                    if (saved.rating != null) _catalogueRating(saved.rating!),
-                    if (saved.certification != null) _certificationBadge(saved.certification!),
-                    Text('Nota IMDb: indisponível', style: Theme.of(context).textTheme.bodySmall),
-                    const SizedBox(height: 10),
-                    Row(children: [
-                      IconButton(
-                        tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
-                        onPressed: () => current.toggleFavorite(saved.id),
-                        icon: Icon(saved.isFavorite ? Icons.favorite : Icons.favorite_border, color: saved.isFavorite ? Colors.pinkAccent : null),
-                      ),
-                      IconButton(
-                        tooltip: saved.isWatchlisted ? 'Remover de assistir depois' : 'Assistir depois',
-                        onPressed: () => current.toggleWatchlist(saved.id),
-                        icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border),
-                      ),
-                      IconButton(tooltip: 'Adicionar a uma lista', onPressed: () => _addToList(saved), icon: const Icon(Icons.playlist_add)),
-                      IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, saved), icon: const Icon(Icons.share_outlined)),
-                    ]),
-                  ])),
-                ]),
-                const SizedBox(height: 18),
-                DefaultTabController(
-                  length: saved.type == MediaType.series ? 2 : 1,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TabBar(
-                      tabs: [
-                        const Tab(text: 'Sobre'),
-                        if (saved.type == MediaType.series) const Tab(text: 'Episódios'),
-                      ],
-                    ),
-                    SizedBox(
-                      height: saved.type == MediaType.series ? 460 : 300,
-                      child: TabBarView(children: [
-                        ListView(padding: const EdgeInsets.only(top: 14), children: [
-                          const Text('Sinopse', style: TextStyle(fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          Text(saved.overview.isEmpty ? 'Sinopse indisponível.' : saved.overview),
-                          const SizedBox(height: 16),
-                          Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreName).join(', ')}'),
-                          const SizedBox(height: 12),
-                          if (saved.rating != null) _catalogueRating(saved.rating!),
-                          if (saved.certification != null) _certificationBadge(saved.certification!),
-                          const SizedBox(height: 12),
-                          const Text('Sua avaliação'),
-                          Wrap(spacing: 2, children: List.generate(5, (index) => IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => current.rateMedia(saved.id, index + 1),
-                            icon: Icon(index < (saved.personalRating ?? 0) ? Icons.star : Icons.star_border, color: Colors.amber),
-                          ))),
-                          Text(saved.personalRating == null ? 'Ainda não avaliado' : '${saved.personalRating}/5 estrelas'),
-                        ]),
-                        if (saved.type == MediaType.series)
-                          ListView(padding: const EdgeInsets.only(top: 8), children: [
-                            Row(children: [
-                              const Expanded(child: Text('Temporadas e episódios', style: TextStyle(fontWeight: FontWeight.bold))),
-                              TextButton(
-                                onPressed: saved.seasons.isEmpty ? null : () => current.markSeriesWatched(
-                                  saved.id, saved.seasons.any((s) => s.episodes.any((e) => e.isReleased && !e.isWatched)),
-                                ),
-                                child: const Text('Marcar série'),
-                              ),
-                            ]),
-                            if (current.isLoadingSeasons(saved.id))
-                              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-                            else if (saved.seasons.isEmpty)
-                              OutlinedButton.icon(
-                                onPressed: () => current.loadSeasons(saved.id),
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Carregar temporadas'),
-                              )
-                            else
-                              ...saved.seasons.map((season) => ExpansionTile(
-                                title: Text(season.name),
-                                subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
-                                trailing: IconButton(
-                                  tooltip: 'Marcar episódios lançados da temporada',
-                                  onPressed: season.episodes.any((episode) => episode.isReleased)
-                                    ? () => current.markSeasonWatched(saved.id, season.id,
-                                      season.episodes.any((episode) => episode.isReleased && !episode.isWatched))
-                                    : null,
-                                  icon: const Icon(Icons.done_all),
-                                ),
-                                children: season.episodes.map((episode) => ListTile(
-                                  leading: episode.stillUrl == null ? null : ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: Image.network(episode.stillUrl!, width: 76, height: 48, fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const SizedBox(width: 76, child: Icon(Icons.movie_outlined))),
-                                  ),
-                                  title: Text('E${episode.number}: ${episode.name}'),
-                                  subtitle: Text(episode.airDate == null ? 'Data de lançamento indisponível' : 'Lançamento: ${episode.airDate}'),
-                                  trailing: episode.isReleased
-                                    ? Checkbox(value: episode.isWatched, onChanged: (_) => current.toggleEpisodeWatched(saved.id, season.id, episode.id))
-                                    : const Chip(label: Text('Não lançado')),
-                                )).toList(),
-                              )),
-                          ]),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
+    await _showLibraryMediaDetails(context, item);
   }
 
   String _genreName(int id) {
