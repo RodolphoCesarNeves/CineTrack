@@ -25,6 +25,15 @@ void main() {
     expect(restored.progress, 0.5);
   });
 
+  test('episode still image survives JSON persistence', () {
+    const episode = Episode(
+      id: 'tmdb:101', number: 1, name: 'Piloto',
+      stillUrl: 'https://image.tmdb.org/t/p/w300/still.jpg',
+    );
+    final restored = Episode.fromJson(episode.toJson());
+    expect(restored.stillUrl, episode.stillUrl);
+  });
+
   test('genre IDs and personal rating survive JSON persistence', () {
     const item = MediaItem(
       id: 'tmdb:200', title: 'Filme', type: MediaType.movie,
