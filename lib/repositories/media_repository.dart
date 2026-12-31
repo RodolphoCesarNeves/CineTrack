@@ -159,6 +159,9 @@ class MediaRepository {
       posterUrl: _tmdbImage(row['poster_path']),
       backdropUrl: _tmdbImage(row['backdrop_path']),
       year: _year(date),
+      endYear: _year((isSeries ? row['last_air_date'] : row['release_date'])?.toString()),
+      status: row['status']?.toString(),
+      certification: row['certification']?.toString(),
       rating: (row['vote_average'] as num?)?.toDouble(),
       genreIds: (row['genre_ids'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
     );
