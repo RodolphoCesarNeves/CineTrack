@@ -83,6 +83,12 @@ jobs:
             echo "Android root Gradle build file not found" >&2
             exit 1
           fi
+      - name: Verify release Android internet permission
+        run: |
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || {
+            echo "Release Android manifest is missing INTERNET permission" >&2
+            exit 1
+          }
       - run: flutter pub get
       - name: Align cached Android plugin compile SDK
         shell: bash
