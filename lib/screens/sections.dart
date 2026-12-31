@@ -46,7 +46,7 @@ class WatchScreen extends StatelessWidget {
                 if (item.rating != null) _catalogueRating(item.rating!),
                 if (item.certification != null) _certificationBadge(item.certification!),
               ]),
-              onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
+              onExpansionChanged: (expanded) { if (expanded) { state.loadMediaMetadata(item.id); state.loadSeasons(item.id); } },
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -405,6 +405,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _showDetails(MediaItem item) async {
     await _ensureInLibrary(item);
+    await context.read<AppState>().loadMediaMetadata(item.id);
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -733,8 +734,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                 final state = context.read<AppState>();
                                 await _ensureInLibrary(item);
                                 final current = state.items.firstWhere((entry) => entry.id == item.id);
-                                if (!current.isTracked) await state.toggleSeriesTracking(item.id);
-                                else await state.toggleSeriesTracking(item.id);
+                                if (saved?.isTracked == true || !current.isTracked) {
+                                  await state.toggleSeriesTracking(item.id);
+                                }
                               },
                               icon: Icon(saved?.isTracked == true ? Icons.check_circle : Icons.tv_outlined,
                                 color: saved?.isTracked == true ? Colors.green : null),
