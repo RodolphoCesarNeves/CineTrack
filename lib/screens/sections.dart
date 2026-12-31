@@ -9,7 +9,7 @@ class WatchScreen extends StatelessWidget {
   const WatchScreen({super.key});
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
-    final orderedSeries = [...state.series]..sort((a, b) => (b.isFavorite ? 1 : 0).compareTo(a.isFavorite ? 1 : 0));
+    final orderedSeries = [...state.inProgressSeries]..sort((a, b) => (b.watchedEpisodes).compareTo(a.watchedEpisodes));
     return ListView(
     padding: const EdgeInsets.all(16),
     children: [
@@ -66,10 +66,10 @@ class WatchScreen extends StatelessWidget {
       )),
       const SizedBox(height: 16),
       const _SectionTitle('Não iniciadas'),
-      if (state.series.every((item) => item.watchedEpisodes > 0))
+      if (state.unstartedSeries.where((item) => item.isFavorite || item.isWatchlisted).isEmpty)
         const Text('Suas séries não iniciadas aparecerão aqui.')
       else
-        ...state.series.where((item) => item.watchedEpisodes == 0).map((item) => MediaTile(title: item.title, subtitle: 'Ainda não iniciada')),
+        ...state.unstartedSeries.where((item) => item.isFavorite || item.isWatchlisted).map((item) => MediaTile(title: item.title, subtitle: 'Ainda não iniciada')),
     ],
   );
   });
@@ -488,6 +488,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           ),
                           IconButton.filledTonal(
                             visualDensity: VisualDensity.compact,
+                            tooltip: saved?.isWatchlisted == true ? 'Remover de assistir depois' : 'Assistir depois',
+                            onPressed: () async {
+                              final state = context.read<AppState>();
+                              await _ensureInLibrary(item);
+                              await state.toggleWatchlist(item.id);
+                            },
+                            icon: Icon(saved?.isWatchlisted == true ? Icons.bookmark : Icons.bookmark_border),
+                          ),
+                          IconButton.filledTonal(
+                            visualDensity: VisualDensity.compact,
                             tooltip: 'Adicionar a uma lista',
                             onPressed: () => _addToList(item),
                             icon: const Icon(Icons.playlist_add),
@@ -570,7 +580,8 @@ class ListsScreen extends StatelessWidget {
         else
           ...state.userLists.map((list) {
             final listId = list['id'] as String;
-            final selected = state.itemsInList(listId).map((item) => item.id).toSet();
+            final selectedItems = state.itemsInList(listId);
+            final selected = selectedItems.map((item) => item.id).toSet();
             return Card(
               child: ExpansionTile(
                 key: ValueKey(listId),
@@ -582,13 +593,25 @@ class ListsScreen extends StatelessWidget {
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => state.deleteList(listId),
                 ),
-                children: state.items.map((item) => CheckboxListTile(
-                  dense: true,
-                  value: selected.contains(item.id),
-                  title: Text(item.title),
-                  subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
-                  onChanged: (_) => state.toggleItemInList(listId, item.id),
-                )).toList(),
+                children: [
+                  ...selectedItems.map((item) => ListTile(
+                    dense: true,
+                    title: Text(item.title),
+                    subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                    trailing: IconButton(
+                      tooltip: 'Remover desta lista',
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () => state.toggleItemInList(listId, item.id),
+                    ),
+                  )),
+                  if (selectedItems.isEmpty)
+                    const ListTile(title: Text('Esta lista ainda não tem títulos.')),
+                  ...state.items.where((item) => !selected.contains(item.id)).map((item) => CheckboxListTile(
+                    dense: true, value: false, title: Text(item.title),
+                    subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                    onChanged: (_) => state.toggleItemInList(listId, item.id),
+                  )),
+                ],
               ),
             );
           }),
@@ -616,15 +639,25 @@ class ProfileScreen extends StatelessWidget {
       if (state.favorites.isEmpty)
         const Text('Você ainda não adicionou títulos aos favoritos.')
       else
-        ...state.favorites.map((item) => MediaTile(
-          title: item.title,
-          subtitle: item.type == MediaType.series ? 'Série' : 'Filme',
-          trailing: IconButton(
-            tooltip: 'Remover dos favoritos',
-            onPressed: () => state.toggleFavorite(item.id),
-            icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 300),
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: state.favorites.length,
+            itemBuilder: (context, index) {
+              final item = state.favorites[index];
+              return MediaTile(
+                title: item.title,
+                subtitle: item.type == MediaType.series ? 'Série' : 'Filme',
+                trailing: IconButton(
+                  tooltip: 'Remover dos favoritos',
+                  onPressed: () => state.toggleFavorite(item.id),
+                  icon: const Icon(Icons.favorite, color: Colors.pinkAccent),
+                ),
+              );
+            },
           ),
-        )),
+        ),
       const SizedBox(height: 16),
       Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Aparência', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
