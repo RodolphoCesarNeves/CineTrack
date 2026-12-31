@@ -5,6 +5,7 @@ class Episode {
     required this.name,
     this.overview = '',
     this.airDate,
+    this.stillUrl,
     this.runtimeMinutes,
     this.isWatched = false,
   });
@@ -13,7 +14,7 @@ class Episode {
   final int number;
   final String name;
   final String overview;
-  final String? airDate;
+  final String? airDate, stillUrl;
   final int? runtimeMinutes;
   final bool isWatched;
 
@@ -28,13 +29,13 @@ class Episode {
 
   Episode copyWith({bool? isWatched}) => Episode(
     id: id, number: number, name: name, overview: overview,
-    airDate: airDate, runtimeMinutes: runtimeMinutes,
+    airDate: airDate, stillUrl: stillUrl, runtimeMinutes: runtimeMinutes,
     isWatched: isWatched ?? this.isWatched,
   );
 
   Map<String, dynamic> toJson() => {
     'id': id, 'number': number, 'name': name, 'overview': overview,
-    'air_date': airDate, 'runtime_minutes': runtimeMinutes,
+    'air_date': airDate, 'still_url': stillUrl, 'runtime_minutes': runtimeMinutes,
     'is_watched': isWatched,
   };
 
@@ -44,6 +45,7 @@ class Episode {
     name: json['name'] as String? ?? 'Episódio',
     overview: json['overview'] as String? ?? '',
     airDate: json['air_date'] as String?,
+    stillUrl: json['still_url'] as String?,
     runtimeMinutes: (json['runtime_minutes'] as num?)?.toInt(),
     isWatched: json['is_watched'] as bool? ?? false,
   );
