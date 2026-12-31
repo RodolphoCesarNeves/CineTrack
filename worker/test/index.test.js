@@ -59,6 +59,9 @@ test("search uses the Bearer token and returns safe catalogue fields", async () 
     release_date: "1999-03-31",
     vote_average: 8.2,
     genre_ids: [],
+    last_air_date: null,
+    status: null,
+    certification: null,
   });
   assert.equal(JSON.stringify(body).includes(env.TMDB_API_KEY), false);
 });
@@ -120,6 +123,18 @@ test("TV detail and season routes are restricted to numeric IDs", async () => {
   assert.equal((await call("/api/tv/1399/season/1")).status, 200);
   assert.deepEqual(paths, ["/3/tv/1399", "/3/tv/1399/season/1"]);
   assert.equal((await call("/api/tv/not-an-id")).status, 404);
+});
+
+test("movie metadata route requests Brazilian release certifications", async () => {
+  let upstreamUrl;
+  globalThis.fetch = async url => {
+    upstreamUrl = new URL(url);
+    return Response.json({ id: 603, status: "Released", release_dates: { results: [] } });
+  };
+  const response = await call("/api/movie/603");
+  assert.equal(response.status, 200);
+  assert.equal(upstreamUrl.pathname, "/3/movie/603");
+  assert.equal(upstreamUrl.searchParams.get("append_to_response"), "release_dates");
 });
 
 test("invalid query and type are rejected before calling TMDB", async () => {
