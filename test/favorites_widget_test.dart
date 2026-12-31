@@ -26,10 +26,10 @@ void main() {
     );
 
     expect(state.favorites.length, 2);
-    await tester.tap(find.byTooltip('Adicionar aos favoritos').first);
+    await tester.tap(find.byTooltip('Favoritar').first);
     await tester.pumpAndSettle();
 
     expect(state.favorites.length, 3);
-    expect(find.byTooltip('Remover dos favoritos'), findsNWidgets(3));
+    expect(find.byTooltip('Remover favorito'), findsNWidgets(3));
   });
 }
