@@ -248,6 +248,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border),
                       ),
                       IconButton(tooltip: 'Adicionar a uma lista', onPressed: () => _addToList(saved), icon: const Icon(Icons.playlist_add)),
+                      IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, saved), icon: const Icon(Icons.share_outlined)),
                     ]),
                   ])),
                 ]),
@@ -773,5 +774,5 @@ Future<void> _shareMedia(BuildContext context, MediaItem item) async {
   final kind = item.type == MediaType.series ? 'tv' : 'movie';
   final id = item.id.startsWith('tmdb:') ? item.id.substring(5) : item.id.split(':').last;
   final url = Uri.https('www.themoviedb.org', '/$kind/$id');
-  await Share.share('Confira \${item.title} no CineTrack: $url', subject: item.title);
+  await Share.share('Confira ${item.title} no CineTrack: $url', subject: item.title);
 }
