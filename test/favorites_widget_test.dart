@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cinetrack/providers/app_state.dart';
 import 'package:cinetrack/screens/sections.dart';
 import 'package:cinetrack/models/media_item.dart';
+import 'package:cinetrack/models/season_episode.dart';
 import 'support/memory_app_data_store.dart';
 
 void main() {
@@ -31,5 +32,37 @@ void main() {
 
     expect(state.favorites.length, 3);
     expect(find.byTooltip('Remover favorito'), findsNWidgets(3));
+    expect(find.byType(Image), findsWidgets);
   });
+  testWidgets('TV Shows can mark every released episode in all seasons as watched', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(dataStore: MemoryAppDataStore());
+    await state.ready;
+    final yesterday = DateTime.now().subtract(const Duration(days: 3)).toIso8601String().substring(0, 10);
+    await state.addMedia(MediaItem(
+      id: 'series-bulk', title: 'Série completa', type: MediaType.series,
+      status: 'Returning Series', isStarted: true,
+      seasons: [
+        Season(id: 's1', number: 1, name: 'Temporada 1', episodes: [
+          Episode(id: 'e1', number: 1, name: 'Episódio 1', airDate: yesterday),
+          Episode(id: 'e2', number: 2, name: 'Episódio 2', airDate: yesterday),
+        ]),
+        Season(id: 's2', number: 2, name: 'Temporada 2', episodes: [
+          Episode(id: 'e3', number: 1, name: 'Episódio 3', airDate: yesterday),
+        ]),
+      ],
+    ));
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: state, child: const MaterialApp(home: WatchScreen()),
+    ));
+    await tester.tap(find.text('Série completa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcar todos os episódios como assistidos'));
+    await tester.pumpAndSettle();
+    final series = state.items.single;
+    expect(series.watchedEpisodes, 3);
+    expect(series.totalEpisodes, 3);
+    expect(series.seasons.expand((season) => season.episodes).every((episode) => episode.isWatched), isTrue);
+  });
+
 }
