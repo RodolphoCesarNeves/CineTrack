@@ -42,7 +42,7 @@ void main() {
       posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg', isFavorite: true,
     ));
     await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: state, child: const MaterialApp(home: ProfileScreen()),
+      value: state, child: const MaterialApp(home: Scaffold(body: ProfileScreen())),
     ));
     expect(find.text('Filme com capa'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
