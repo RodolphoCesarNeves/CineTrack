@@ -11,6 +11,9 @@ class MediaItem {
     this.posterUrl,
     this.backdropUrl,
     this.year,
+    this.endYear,
+    this.status,
+    this.certification,
     this.rating,
     this.personalRating,
     this.genreIds = const [],
@@ -30,7 +33,8 @@ class MediaItem {
   final String id, title, overview;
   final MediaType type;
   final String? posterUrl, backdropUrl;
-  final int? year, runtimeMinutes;
+  final int? year, endYear, runtimeMinutes;
+  final String? status, certification;
   final double? rating;
   /// User's own 1–5 star rating, separate from the catalogue score.
   final int? personalRating;
@@ -49,7 +53,8 @@ class MediaItem {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'title': title, 'type': type.name, 'overview': overview,
-    'poster_url': posterUrl, 'backdrop_url': backdropUrl, 'year': year,
+    'poster_url': posterUrl, 'backdrop_url': backdropUrl, 'year': year, 'end_year': endYear,
+    'status': status, 'certification': certification,
     'rating': rating, 'personal_rating': personalRating, 'genre_ids': genreIds,
     'runtime_minutes': runtimeMinutes, 'total_episodes': totalEpisodes,
     'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
@@ -67,6 +72,9 @@ class MediaItem {
     posterUrl: json['poster_url'] as String?,
     backdropUrl: json['backdrop_url'] as String?,
     year: json['year'] as int?,
+    endYear: (json['end_year'] as num?)?.toInt(),
+    status: json['status'] as String?,
+    certification: json['certification'] as String?,
     rating: (json['rating'] as num?)?.toDouble(),
     personalRating: (json['personal_rating'] as num?)?.toInt(),
     genreIds: (json['genre_ids'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
@@ -89,6 +97,9 @@ class MediaItem {
     String? posterUrl,
     String? backdropUrl,
     int? watchedEpisodes,
+    int? endYear,
+    String? status,
+    String? certification,
     int? totalEpisodes,
     bool? isFavorite,
     bool? isWatched,
@@ -105,7 +116,8 @@ class MediaItem {
     overview: overview ?? this.overview,
     posterUrl: posterUrl ?? this.posterUrl,
     backdropUrl: backdropUrl ?? this.backdropUrl,
-    year: year, rating: rating, personalRating: personalRating ?? this.personalRating, genreIds: genreIds ?? this.genreIds, runtimeMinutes: runtimeMinutes,
+    year: year, endYear: endYear ?? this.endYear, status: status ?? this.status,
+    certification: certification ?? this.certification, rating: rating, personalRating: personalRating ?? this.personalRating, genreIds: genreIds ?? this.genreIds, runtimeMinutes: runtimeMinutes,
     totalEpisodes: totalEpisodes ?? this.totalEpisodes,
     watchedEpisodes: watchedEpisodes ?? this.watchedEpisodes,
     isFavorite: isFavorite ?? this.isFavorite,
