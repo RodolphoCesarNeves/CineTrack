@@ -11,7 +11,7 @@ class WatchScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
-    final orderedSeries = [...state.inProgressSeries]
+    final orderedSeries = [...state.trackedSeries]
       ..sort((a, b) => b.watchedEpisodes.compareTo(a.watchedEpisodes));
     final unstarted = state.unstartedSeries
       .where((item) => item.isFavorite || item.isWatchlisted).toList();
@@ -21,7 +21,7 @@ class WatchScreen extends StatelessWidget {
       children: [
         const Text('TV Shows', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('Suas séries favoritas e acompanhadas aparecem aqui.'),
+        const Text('Suas séries acompanhadas aparecem aqui.'),
         const SizedBox(height: 20),
         const _SectionTitle('Próximos episódios'),
         if (orderedSeries.isEmpty)
@@ -82,28 +82,7 @@ class WatchScreen extends StatelessWidget {
               ],
             ),
           )),
-        const SizedBox(height: 18),
-        const _SectionTitle('Não iniciadas'),
-        if (unstarted.isEmpty)
-          const Text('Suas séries não iniciadas aparecerão aqui.')
-        else
-          ...unstarted.map((item) => MediaTile(
-            title: item.title,
-            subtitle: [
-              if (item.year != null) item.year.toString(),
-              if (item.rating != null) 'TMDB ${item.rating!.toStringAsFixed(1)}/10',
-              if (item.overview.isNotEmpty) item.overview,
-              'Ainda não iniciada',
-            ].join(' • '),
-            posterUrl: item.posterUrl,
-            trailing: FilledButton.tonal(
-              onPressed: () async {
-                await state.startSeries(item.id);
-                await state.loadSeasons(item.id);
-              },
-              child: const Text('Começar'),
-            ),
-          )),
+
       ],
     );
   });
@@ -639,23 +618,19 @@ class ListsScreen extends StatelessWidget {
                   onPressed: () => state.deleteList(listId),
                 ),
                 children: [
-                  ...selectedItems.map((item) => ListTile(
-                    dense: true,
-                    title: Text(item.title),
-                    subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
-                    trailing: IconButton(
-                      tooltip: 'Remover desta lista',
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () => state.toggleItemInList(listId, item.id),
-                    ),
-                  )),
                   if (selectedItems.isEmpty)
-                    const ListTile(title: Text('Esta lista ainda não tem títulos.')),
-                  ...state.items.where((item) => !selected.contains(item.id)).map((item) => CheckboxListTile(
-                    dense: true, value: false, title: Text(item.title),
-                    subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
-                    onChanged: (_) => state.toggleItemInList(listId, item.id),
-                  )),
+                    const ListTile(title: Text('Esta lista ainda não tem títulos.'))
+                  else
+                    ...selectedItems.map((item) => ListTile(
+                      dense: true,
+                      title: Text(item.title),
+                      subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                      trailing: IconButton(
+                        tooltip: 'Remover desta lista',
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () => state.toggleItemInList(listId, item.id),
+                      ),
+                    )),
                 ],
               ),
             );
