@@ -241,6 +241,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         onPressed: () => current.toggleFavorite(saved.id),
                         icon: Icon(saved.isFavorite ? Icons.favorite : Icons.favorite_border, color: saved.isFavorite ? Colors.pinkAccent : null),
                       ),
+                      IconButton(
+                        tooltip: saved.isWatchlisted ? 'Remover de assistir depois' : 'Assistir depois',
+                        onPressed: () => current.toggleWatchlist(saved.id),
+                        icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border),
+                      ),
                       IconButton(tooltip: 'Adicionar a uma lista', onPressed: () => _addToList(saved), icon: const Icon(Icons.playlist_add)),
                     ]),
                   ])),
