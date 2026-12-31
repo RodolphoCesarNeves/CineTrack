@@ -126,7 +126,15 @@ export default {
     if (tvRoute) {
       const [, showId, seasonNumber] = tvRoute;
       const path = seasonNumber ? `tv/${showId}/season/${seasonNumber}` : `tv/${showId}`;
-      return tmdbRequest(path, env, { language: "pt-BR" });
+      return tmdbRequest(path, env, { language: "pt-BR", append_to_response: seasonNumber ? undefined : "content_ratings" });
+    }
+
+    const movieRoute = url.pathname.match(/^\\/api\\/movie\\/(\\d+)$/);
+    if (movieRoute) {
+      return tmdbRequest(`movie/${movieRoute[1]}`, env, {
+        language: "pt-BR",
+        append_to_response: "release_dates",
+      });
     }
 
     return json({ error: "not_found" }, 404);
