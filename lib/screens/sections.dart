@@ -657,7 +657,6 @@ class ListsScreen extends StatelessWidget {
           ...state.userLists.map((list) {
             final listId = list['id'] as String;
             final selectedItems = state.itemsInList(listId);
-            final selected = selectedItems.map((item) => item.id).toSet();
             return Card(
               child: ExpansionTile(
                 key: ValueKey(listId),
