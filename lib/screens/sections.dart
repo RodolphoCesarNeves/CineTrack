@@ -142,30 +142,166 @@ class WatchScreen extends StatelessWidget {
 
 class MoviesScreen extends StatelessWidget {
   const MoviesScreen({super.key});
+
   @override
-  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      const _SectionTitle('Filmes'),
-      ...state.movies.map((item) => MediaTile(
-        title: item.title,
-        subtitle: '${item.year ?? 'Ano desconhecido'} • ${item.runtimeMinutes ?? 'Duração indisponível'} min',
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            tooltip: item.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
-            onPressed: () => state.toggleFavorite(item.id),
-            icon: Icon(item.isFavorite ? Icons.favorite : Icons.favorite_border, color: item.isFavorite ? Colors.pinkAccent : null),
+  Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
+    final movies = [...state.movies]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      children: [
+        const _SectionTitle('Filmes'),
+        if (movies.isEmpty) const Text('Seus filmes adicionados aparecerão aqui.'),
+        ...movies.map((item) => Card(
+          clipBehavior: Clip.antiAlias,
+          margin: const EdgeInsets.only(bottom: 12),
+          child: InkWell(
+            onTap: () => _showLibraryMediaDetails(context, item),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(
+                  width: 82, height: 120,
+                  child: item.posterUrl == null
+                    ? const ColoredBox(color: Colors.black26, child: Icon(Icons.movie, size: 36))
+                    : Image.network(item.posterUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26, child: Icon(Icons.broken_image))),
+                )),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(item.title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  Text('\${item.year ?? 'Ano indisponível'} • \${item.runtimeMinutes == null ? 'Duração indisponível' : '\${item.runtimeMinutes} min'}'),
+                  if (item.rating != null) _catalogueRating(item.rating!),
+                  if (item.certification != null) _certificationBadge(item.certification!),
+                  const SizedBox(height: 5),
+                  Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  Wrap(children: [
+                    IconButton(tooltip: item.isFavorite ? 'Remover favorito' : 'Favoritar',
+                      onPressed: () => state.toggleFavorite(item.id),
+                      icon: Icon(item.isFavorite ? Icons.favorite : Icons.favorite_border, color: item.isFavorite ? Colors.pinkAccent : null)),
+                    IconButton(tooltip: item.isWatched ? 'Desmarcar como assistido' : 'Marcar como assistido',
+                      onPressed: () => state.toggleMovieWatched(item.id),
+                      icon: Icon(item.isWatched ? Icons.check_circle : Icons.radio_button_unchecked,
+                        color: item.isWatched ? AppTheme.green : null)),
+                    IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, item),
+                      icon: const Icon(Icons.share_outlined)),
+                  ]),
+                ])),
+              ]),
+            ),
           ),
-          IconButton(
-            tooltip: item.isWatched ? 'Desmarcar como assistido' : 'Marcar como assistido',
-            onPressed: () => state.toggleMovieWatched(item.id),
-            icon: Icon(item.isWatched ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: item.isWatched ? AppTheme.green : null),
-          ),
-        ]),
-      )),
-    ],
-  ));
+        )),
+      ],
+    );
+  });
+}
+
+Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) async {
+  await showModalBottomSheet<void>(
+    context: context, isScrollControlled: true, useSafeArea: true,
+    builder: (sheetContext) => DraggableScrollableSheet(
+      expand: false, initialChildSize: .88, minChildSize: .55, maxChildSize: .96,
+      builder: (context, controller) => Consumer<AppState>(builder: (context, state, _) {
+        final saved = state.items.firstWhere((entry) => entry.id == item.id);
+        return ListView(controller: controller, padding: const EdgeInsets.fromLTRB(18, 8, 18, 28), children: [
+          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey, borderRadius: BorderRadius.circular(4)))),
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(
+              width: 112, height: 168,
+              child: saved.posterUrl == null ? const ColoredBox(color: Colors.black26, child: Icon(Icons.movie, size: 42))
+                : Image.network(saved.posterUrl!, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26, child: Icon(Icons.broken_image))),
+            )),
+            const SizedBox(width: 16),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(saved.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text('\${saved.type == MediaType.series ? 'Série' : 'Filme'} • \${saved.year ?? 'Ano indisponível'}'),
+              if (saved.rating != null) _catalogueRating(saved.rating!),
+              if (saved.certification != null) _certificationBadge(saved.certification!),
+              Wrap(children: [
+                IconButton(tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
+                  onPressed: () => state.toggleFavorite(saved.id),
+                  icon: Icon(saved.isFavorite ? Icons.favorite : Icons.favorite_border, color: saved.isFavorite ? Colors.pinkAccent : null)),
+                IconButton(tooltip: saved.isWatchlisted ? 'Remover de assistir depois' : 'Assistir depois',
+                  onPressed: () => state.toggleWatchlist(saved.id),
+                  icon: Icon(saved.isWatchlisted ? Icons.bookmark : Icons.bookmark_border)),
+                IconButton(tooltip: 'Compartilhar', onPressed: () => _shareMedia(context, saved),
+                  icon: const Icon(Icons.share_outlined)),
+              ]),
+            ])),
+          ]),
+          const SizedBox(height: 18),
+          DefaultTabController(length: saved.type == MediaType.series ? 2 : 1, child: Column(children: [
+            TabBar(tabs: [const Tab(text: 'Sobre'), if (saved.type == MediaType.series) const Tab(text: 'Episódios')]),
+            SizedBox(height: saved.type == MediaType.series ? 460 : 320, child: TabBarView(children: [
+              ListView(padding: const EdgeInsets.only(top: 14), children: [
+                const Text('Sinopse', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(saved.overview.isEmpty ? 'Sinopse indisponível.' : saved.overview),
+                const SizedBox(height: 12),
+                Text('Gêneros: \${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
+                if (saved.rating != null) ...[const SizedBox(height: 10), _catalogueRating(saved.rating!)],
+                const SizedBox(height: 12),
+                const Text('Sua avaliação'),
+                Wrap(children: List.generate(5, (index) => IconButton(
+                  onPressed: () => state.rateMedia(saved.id, index + 1),
+                  icon: Icon(index < (saved.personalRating ?? 0) ? Icons.star : Icons.star_border, color: Colors.amber),
+                ))),
+                Text(saved.personalRating == null ? 'Ainda não avaliado' : '\${saved.personalRating}/5 estrelas'),
+              ]),
+              if (saved.type == MediaType.series) ListView(children: [
+                if (state.isLoadingSeasons(saved.id)) const Center(child: CircularProgressIndicator())
+                else if (saved.seasons.isEmpty) OutlinedButton.icon(
+                  onPressed: () => state.loadSeasons(saved.id), icon: const Icon(Icons.refresh),
+                  label: const Text('Carregar temporadas e episódios'))
+                else ...saved.seasons.map((season) => ExpansionTile(
+                  title: Text(season.name),
+                  subtitle: Text('\${season.watchedCount}/\${season.episodes.length} episódios assistidos'),
+                  children: season.episodes.map((episode) => CheckboxListTile(
+                    value: episode.isWatched, title: Text('E\${episode.number}: \${episode.name}'),
+                    subtitle: Text(episode.airDate ?? 'Data de lançamento indisponível'),
+                    onChanged: episode.isReleased ? (_) => state.toggleEpisodeWatched(saved.id, season.id, episode.id) : null,
+                  )).toList(),
+                )),
+              ]),
+            ])),
+          ])),
+        ]);
+      }),
+    ),
+  );
+}
+
+Widget _catalogueRating(double rating) {
+  final color = rating >= 9 ? Colors.green : rating >= 8 ? Colors.blue :
+    rating >= 7 ? Colors.amber : rating >= 5 ? Colors.orange : Colors.red;
+  return Text('Nota TMDB: \${rating.toStringAsFixed(1)}/10',
+    style: TextStyle(color: color, fontWeight: FontWeight.bold));
+}
+
+Widget _certificationBadge(String value) {
+  final normalized = value.trim().toUpperCase();
+  final color = switch (normalized) {
+    'L' || 'G' || 'TV-G' => Colors.green,
+    '10' || 'PG' || 'TV-PG' => Colors.blue,
+    '12' || 'PG-13' || 'TV-14' => Colors.yellow,
+    '14' => Colors.orange,
+    '16' => Colors.deepOrange,
+    '18' || 'R' || 'NC-17' || 'TV-MA' => Colors.red,
+    _ => Colors.grey,
+  };
+  return Container(margin: const EdgeInsets.only(top: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+    child: Text(normalized == 'L' ? 'LIVRE' : normalized,
+      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)));
+}
+
+String _genreNameShared(int id) {
+  const names = <int, String>{28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia',
+    80: 'Crime', 99: 'Documentário', 18: 'Drama', 10751: 'Família', 14: 'Fantasia',
+    878: 'Ficção científica', 9648: 'Mistério', 10749: 'Romance', 53: 'Suspense', 27: 'Terror'};
+  return names[id] ?? 'Outro';
 }
 
 class DiscoverScreen extends StatefulWidget {
