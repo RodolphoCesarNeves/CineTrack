@@ -8,71 +8,104 @@ import 'home_shell.dart';
 
 class WatchScreen extends StatelessWidget {
   const WatchScreen({super.key});
+
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
-    final orderedSeries = [...state.inProgressSeries]..sort((a, b) => (b.watchedEpisodes).compareTo(a.watchedEpisodes));
+    final orderedSeries = [...state.inProgressSeries]
+      ..sort((a, b) => b.watchedEpisodes.compareTo(a.watchedEpisodes));
+    final unstarted = state.unstartedSeries
+      .where((item) => item.isFavorite || item.isWatchlisted).toList();
+
     return ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      const Text('TV Shows', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 8),
-      const Text('Suas séries favoritas e acompanhadas aparecem aqui.'),
-      const SizedBox(height: 20),
-      const _SectionTitle('Próximos episódios'),
-      ...orderedSeries.map((item) => Card(
-        child: ExpansionTile(
-          key: ValueKey('series-${item.id}'),
-          title: Row(children: [Expanded(child: Text(item.title)), if (item.isFavorite) const Icon(Icons.favorite, color: Colors.pinkAccent, size: 16)]),
-          subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos'),
-          onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
-          children: [
-            if (state.isLoadingSeasons(item.id))
-              const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())
-            else if (item.seasons.isEmpty)
-              const ListTile(title: Text('Temporadas indisponíveis. Verifique a conexão com o catálogo.'))
-            else
-              ...item.seasons.map((season) => ExpansionTile(
-                title: Text(season.name),
-                subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
-                trailing: IconButton(
-                  tooltip: 'Alternar temporada completa',
-                  icon: Icon(
-                    season.episodes.where((episode) => episode.isReleased).isNotEmpty &&
-                    season.episodes.where((episode) => episode.isReleased).every((episode) => episode.isWatched)
-                      ? Icons.check_circle : Icons.done_all,
-                  ),
-                  onPressed: !season.episodes.any((episode) => episode.isReleased)
-                    ? null
-                    : () => state.markSeasonWatched(
-                      item.id,
-                      season.id,
-                      season.episodes.where((episode) => episode.isReleased).any((episode) => !episode.isWatched),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      children: [
+        const Text('TV Shows', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        const Text('Suas séries favoritas e acompanhadas aparecem aqui.'),
+        const SizedBox(height: 20),
+        const _SectionTitle('Próximos episódios'),
+        if (orderedSeries.isEmpty)
+          const Text('Inicie uma série em “Não iniciadas” para acompanhar os próximos episódios.')
+        else
+          ...orderedSeries.map((item) => Card(
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              key: ValueKey('series-${item.id}'),
+              leading: item.posterUrl == null
+                ? const Icon(Icons.tv_outlined, size: 42)
+                : ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(
+                    item.posterUrl!, width: 48, height: 68, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(width: 48, child: Icon(Icons.broken_image_outlined)),
+                  )),
+              title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
+              onExpansionChanged: (expanded) { if (expanded) state.loadSeasons(item.id); },
+              children: [
+                if (item.overview.isNotEmpty)
+                  Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text(item.overview)),
+                if (state.isLoadingSeasons(item.id))
+                  const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())
+                else if (item.seasons.isEmpty)
+                  const ListTile(title: Text('Temporadas indisponíveis. Verifique a conexão com o catálogo.'))
+                else
+                  ...item.seasons.map((season) => ExpansionTile(
+                    title: Text(season.name),
+                    subtitle: Text('${season.watchedCount}/${season.episodes.length} episódios assistidos'),
+                    trailing: IconButton(
+                      tooltip: 'Alternar temporada completa',
+                      icon: Icon(
+                        season.episodes.where((episode) => episode.isReleased).isNotEmpty &&
+                        season.episodes.where((episode) => episode.isReleased).every((episode) => episode.isWatched)
+                          ? Icons.check_circle : Icons.done_all,
+                      ),
+                      onPressed: !season.episodes.any((episode) => episode.isReleased)
+                        ? null
+                        : () => state.markSeasonWatched(item.id, season.id,
+                          season.episodes.where((episode) => episode.isReleased).any((episode) => !episode.isWatched)),
                     ),
-                ),
-                children: season.episodes.map((episode) => episode.isReleased
-                  ? CheckboxListTile(
+                    children: season.episodes.map((episode) => CheckboxListTile(
                       value: episode.isWatched,
+                      secondary: episode.stillUrl == null ? const Icon(Icons.play_circle_outline) :
+                        ClipRRect(borderRadius: BorderRadius.circular(5), child: Image.network(
+                          episode.stillUrl!, width: 76, height: 48, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(Icons.movie_outlined),
+                        )),
                       title: Text('E${episode.number}: ${episode.name}'),
-                      subtitle: episode.airDate == null ? null : Text(episode.airDate!),
-                      onChanged: (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id),
-                    )
-                  : ListTile(
-                      title: Text('E${episode.number}: ${episode.name}'),
-                      subtitle: Text(episode.airDate == null ? 'Data de lançamento indisponível' : 'Lançamento: ${episode.airDate}'),
-                      trailing: const Chip(label: Text('Não lançado')),
+                      subtitle: Text([
+                        if (episode.airDate != null) 'Lançamento: ${episode.airDate}',
+                        if (episode.overview.isNotEmpty) episode.overview,
+                        if (!episode.isReleased) 'Ainda não lançado',
+                      ].join(' • ')),
+                      onChanged: episode.isReleased ? (_) => state.toggleEpisodeWatched(item.id, season.id, episode.id) : null,
                     )).toList(),
-              )),
-          ],
-        ),
-      )),
-      const SizedBox(height: 16),
-      const _SectionTitle('Não iniciadas'),
-      if (state.unstartedSeries.where((item) => item.isFavorite || item.isWatchlisted).isEmpty)
-        const Text('Suas séries não iniciadas aparecerão aqui.')
-      else
-        ...state.unstartedSeries.where((item) => item.isFavorite || item.isWatchlisted).map((item) => MediaTile(title: item.title, subtitle: 'Ainda não iniciada')),
-    ],
-  );
+                  )),
+              ],
+            ),
+          )),
+        const SizedBox(height: 18),
+        const _SectionTitle('Não iniciadas'),
+        if (unstarted.isEmpty)
+          const Text('Suas séries não iniciadas aparecerão aqui.')
+        else
+          ...unstarted.map((item) => MediaTile(
+            title: item.title,
+            subtitle: [
+              if (item.year != null) item.year.toString(),
+              if (item.rating != null) 'TMDB ${item.rating!.toStringAsFixed(1)}/10',
+              if (item.overview.isNotEmpty) item.overview,
+              'Ainda não iniciada',
+            ].join(' • '),
+            posterUrl: item.posterUrl,
+            trailing: FilledButton.tonal(
+              onPressed: () async {
+                await state.startSeries(item.id);
+                await state.loadSeasons(item.id);
+              },
+              child: const Text('Começar'),
+            ),
+          )),
+      ],
+    );
   });
 }
 
