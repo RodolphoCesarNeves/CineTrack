@@ -55,7 +55,7 @@ class AppState extends ChangeNotifier {
   List<MediaItem> get favorites => _items.where((e) => e.isFavorite).toList();
   List<MediaItem> get watchlist => _items.where((e) => e.isWatchlisted).toList();
   List<MediaItem> get unstartedSeries => _items.where((e) =>
-      e.type == MediaType.series && !e.isWatched && e.watchedEpisodes == 0).toList();
+      e.type == MediaType.series && !e.isStarted && !e.isWatched && e.watchedEpisodes == 0).toList();
   List<MediaItem> get inProgressSeries => _items.where((e) =>
       e.type == MediaType.series && (e.isStarted || e.isWatched || e.watchedEpisodes > 0)).toList();
   int get watchedEpisodes => series.fold(0, (n, e) => n + e.watchedEpisodes);
@@ -441,6 +441,7 @@ class AppState extends ChangeNotifier {
     await _mergeBackupSource(source, writeBack: false);
     await _backupFiles.linkContent(_backupService.encode(_backupDocument()));
     _linkedBackupPath = await _backupFiles.linkedPath;
+    notifyListeners();
   }
 
   Future<void> syncLinkedBackup() async {
