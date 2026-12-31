@@ -203,6 +203,7 @@ class MoviesScreen extends StatelessWidget {
 }
 
 Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) async {
+  await context.read<AppState>().loadMediaMetadata(item.id);
   await showModalBottomSheet<void>(
     context: context, isScrollControlled: true, useSafeArea: true,
     builder: (sheetContext) => DraggableScrollableSheet(
