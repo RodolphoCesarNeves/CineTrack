@@ -115,6 +115,27 @@ void main() {
     expect(restored.inProgressSeries.single.posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
   });
 
+  test('series are tracked by default and can be removed from TV Shows without deleting the library record', () async {
+    final store = MemoryAppDataStore();
+    final state = AppState(dataStore: store);
+    await state.ready;
+    await state.addMedia(const MediaItem(
+      id: 'tmdb:tracked-series',
+      title: 'Série acompanhada',
+      type: MediaType.series,
+    ));
+
+    expect(state.trackedSeries.map((item) => item.id), ['tmdb:tracked-series']);
+    await state.toggleSeriesTracking('tmdb:tracked-series');
+    expect(state.trackedSeries, isEmpty);
+    expect(state.items.single.title, 'Série acompanhada');
+
+    final restored = AppState(dataStore: store);
+    await restored.ready;
+    expect(restored.trackedSeries, isEmpty);
+    expect(restored.items.single.isTracked, isFalse);
+  });
+
   test('watchlist is independent from favorites and watched state', () async {
     final state = AppState(dataStore: MemoryAppDataStore());
     await state.ready;
