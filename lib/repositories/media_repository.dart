@@ -76,26 +76,12 @@ class MediaRepository {
     String? certification;
     if (type == MediaType.movie) {
       final releases = _asList(_asMap(data['release_dates'])?['results']) ?? const [];
-      for (final raw in releases) {
-        final row = _asMap(raw);
-        if (row?['iso_3166_1'] == 'BR') {
-          final dates = _asList(row?['release_dates']) ?? const [];
-          for (final entry in dates) {
-            final value = _asMap(entry)?['certification']?.toString();
-            if (value != null && value.isNotEmpty) { certification = value; break; }
-          }
-        }
-        if (certification != null) break;
-      }
+      certification = _movieCertification(releases, 'BR') ??
+          _movieCertification(releases, 'US');
     } else {
       final ratings = _asList(_asMap(data['content_ratings'])?['results']) ?? const [];
-      for (final raw in ratings) {
-        final row = _asMap(raw);
-        if (row?['iso_3166_1'] == 'BR') {
-          certification = row?['rating']?.toString();
-          break;
-        }
-      }
+      certification = _seriesCertification(ratings, 'BR') ??
+          _seriesCertification(ratings, 'US');
     }
     return {
       'status': data['status']?.toString(),
@@ -103,6 +89,50 @@ class MediaRepository {
       if (certification != null) 'certification': certification,
     };
   }
+
+  String? _movieCertification(List<dynamic> releases, String country) {
+    for (final raw in releases) {
+      final row = _asMap(raw);
+      if (row?['iso_3166_1'] != country) continue;
+      final dates = _asList(row?['release_dates']) ?? const [];
+      for (final entry in dates) {
+        final value = _asMap(entry)?['certification']?.toString().trim();
+        if (value != null && value.isNotEmpty) {
+          return country == 'US' ? _mapUsMovieRating(value) : value;
+        }
+      }
+    }
+    return null;
+  }
+
+  String? _seriesCertification(List<dynamic> ratings, String country) {
+    for (final raw in ratings) {
+      final row = _asMap(raw);
+      if (row?['iso_3166_1'] != country) continue;
+      final value = row?['rating']?.toString().trim();
+      if (value != null && value.isNotEmpty) {
+        return country == 'US' ? _mapUsTvRating(value) : value;
+      }
+    }
+    return null;
+  }
+
+  String _mapUsMovieRating(String value) => switch (value.toUpperCase()) {
+    'G' => 'L',
+    'PG' => '10',
+    'PG-13' => '12',
+    'R' => '16',
+    'NC-17' => '18',
+    _ => value,
+  };
+
+  String _mapUsTvRating(String value) => switch (value.toUpperCase()) {
+    'TV-Y' || 'TV-G' => 'L',
+    'TV-Y7' || 'TV-PG' => '10',
+    'TV-14' => '14',
+    'TV-MA' => '18',
+    _ => value,
+  };
 
   Future<List<Season>> fetchSeasons(String mediaId) async {
     if (!mediaId.startsWith('tmdb:')) return const [];
