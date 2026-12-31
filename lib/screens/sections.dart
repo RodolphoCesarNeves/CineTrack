@@ -204,6 +204,7 @@ class MoviesScreen extends StatelessWidget {
 
 Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) async {
   await context.read<AppState>().loadMediaMetadata(item.id);
+  if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context, isScrollControlled: true, useSafeArea: true,
     builder: (sheetContext) => DraggableScrollableSheet(
@@ -429,13 +430,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     await _ensureInLibrary(item);
     if (!mounted) return;
     await _showLibraryMediaDetails(context, item);
-  }
-
-  String _genreName(int id) {
-    for (final entry in _genres.entries) {
-      if (entry.value == id) return entry.key;
-    }
-    return 'Outro';
   }
 
   List<MediaItem> _sorted(List<MediaItem> items) {
