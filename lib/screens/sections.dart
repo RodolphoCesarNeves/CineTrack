@@ -4,7 +4,6 @@ import 'package:share_plus/share_plus.dart';
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
 import '../providers/app_state.dart';
-import 'home_shell.dart';
 
 class WatchScreen extends StatelessWidget {
   const WatchScreen({super.key});
