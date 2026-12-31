@@ -57,7 +57,7 @@ class AppState extends ChangeNotifier {
   List<MediaItem> get unstartedSeries => _items.where((e) =>
       e.type == MediaType.series && !e.isWatched && e.watchedEpisodes == 0).toList();
   List<MediaItem> get inProgressSeries => _items.where((e) =>
-      e.type == MediaType.series && (e.isWatched || e.watchedEpisodes > 0)).toList();
+      e.type == MediaType.series && (e.isStarted || e.isWatched || e.watchedEpisodes > 0)).toList();
   int get watchedEpisodes => series.fold(0, (n, e) => n + e.watchedEpisodes);
   int get watchedMovies => movies.where((e) => e.isWatched).length;
 
@@ -336,6 +336,9 @@ class AppState extends ChangeNotifier {
     }
     return _replace(id, (item) => item.copyWith(personalRating: stars));
   }
+
+  Future<void> startSeries(String id) => _replace(id, (e) => e.type == MediaType.series
+      ? e.copyWith(isStarted: true) : e);
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
   Future<void> toggleWatchlist(String id) => _replace(id, (e) => e.copyWith(isWatchlisted: !e.isWatchlisted));
