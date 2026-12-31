@@ -224,6 +224,11 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(saved.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               Text('${saved.type == MediaType.series ? 'Série' : 'Filme'} • ${saved.year ?? 'Ano indisponível'}'),
+              if (saved.type == MediaType.series && saved.status != null)
+                Text(_seriesStatusText(saved),
+                  style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+              if (saved.type == MediaType.series && saved.endYear != null)
+                Text('Ano de encerramento: ${saved.endYear}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
               if (saved.certification != null) _certificationBadge(saved.certification!),
               Wrap(children: [
