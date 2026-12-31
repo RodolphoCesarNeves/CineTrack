@@ -129,7 +129,7 @@ export default {
       return tmdbRequest(path, env, { language: "pt-BR", append_to_response: seasonNumber ? undefined : "content_ratings" });
     }
 
-    const movieRoute = url.pathname.match(/^\\/api\\/movie\\/(\\d+)$/);
+    const movieRoute = url.pathname.match(/^\/api\/movie\/(\d+)$/);
     if (movieRoute) {
       return tmdbRequest(`movie/${movieRoute[1]}`, env, {
         language: "pt-BR",
