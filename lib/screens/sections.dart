@@ -37,18 +37,21 @@ class WatchScreen extends StatelessWidget {
               title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
-                if (item.status != null)
+                if (_isEndedSeries(item))
                   Text(_seriesStatusText(item),
-                    style: TextStyle(color: _seriesStatusColor(item), fontWeight: FontWeight.bold)),
+                    style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                if (!_isEndedSeries(item) && !_isWaitingForNewEpisodes(item))
+                  const Text('SÉRIE EM ANDAMENTO',
+                    style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                if (_isWaitingForNewEpisodes(item))
+                  const Text('AGUARDANDO MAIS EPISÓDIOS',
+                    style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.circle, size: 10, color: _seriesTrackingStatusColor(item)),
                   const SizedBox(width: 6),
                   Text(_seriesTrackingStatus(item),
                     style: TextStyle(color: _seriesTrackingStatusColor(item), fontWeight: FontWeight.w600)),
                 ]),
-                if (_isWaitingForNewEpisodes(item))
-                  const Text('AGUARDANDO MAIS EPISÓDIOS',
-                    style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 _certificationBadge(item.certification),
               ]),
@@ -314,6 +317,10 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
     ),
   );
 }
+
+bool _isEndedSeries(MediaItem item) =>
+    const {'ended', 'canceled', 'cancelled'}
+        .contains(item.status?.toLowerCase());
 
 bool _isWaitingForNewEpisodes(MediaItem item) {
   final released = item.seasons.expand((season) => season.episodes)
