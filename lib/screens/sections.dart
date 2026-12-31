@@ -37,8 +37,18 @@ class WatchScreen extends StatelessWidget {
               title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${item.watchedEpisodes}/${item.totalEpisodes} episódios assistidos • ${item.year ?? 'Ano indisponível'}'),
-                Text(_seriesTrackingStatus(item),
-                  style: TextStyle(color: _seriesTrackingStatusColor(item), fontWeight: FontWeight.bold)),
+                if (item.status != null)
+                  Text(_seriesStatusText(item),
+                    style: TextStyle(color: _seriesStatusColor(item), fontWeight: FontWeight.bold)),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.circle, size: 10, color: _seriesTrackingStatusColor(item)),
+                  const SizedBox(width: 6),
+                  Text(_seriesTrackingStatus(item),
+                    style: TextStyle(color: _seriesTrackingStatusColor(item), fontWeight: FontWeight.w600)),
+                ]),
+                if (_isWaitingForNewEpisodes(item))
+                  const Text('AGUARDANDO MAIS EPISÓDIOS',
+                    style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 _certificationBadge(item.certification),
               ]),
@@ -47,12 +57,18 @@ class WatchScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Wrap(spacing: 2, children: [
-                    FilledButton.tonalIcon(
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       onPressed: item.seasons.isEmpty
                         ? null
                         : () => state.markSeriesWatched(item.id, true),
-                      icon: const Icon(Icons.done_all),
-                      label: const Text('Marcar todos os episódios como assistidos'),
+                      icon: const Icon(Icons.done_all, size: 18),
+                      label: const Text('Marcar como assistida'),
                     ),
                     ...List.generate(5, (index) => IconButton(
                       tooltip: 'Avaliar com ${index + 1} estrelas',
@@ -299,6 +315,15 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
   );
 }
 
+bool _isWaitingForNewEpisodes(MediaItem item) {
+  final released = item.seasons.expand((season) => season.episodes)
+      .where((episode) => episode.isReleased).toList();
+  final watched = released.where((episode) => episode.isWatched).length;
+  final ongoing = const {'returning series', 'in production', 'planned'}
+      .contains(item.status?.toLowerCase());
+  return ongoing && released.isNotEmpty && watched == released.length;
+}
+
 String _seriesTrackingStatus(MediaItem item) {
   final released = item.seasons.expand((season) => season.episodes)
       .where((episode) => episode.isReleased).toList();
@@ -307,8 +332,8 @@ String _seriesTrackingStatus(MediaItem item) {
   final ended = const {'ended', 'canceled', 'cancelled'}
       .contains(item.status?.toLowerCase());
   if (!started && watched == 0) return '🟠 Ainda não iniciado';
-  if (released.isNotEmpty && watched == released.length) {
-    return ended ? '🟢 Finalizado' : '🟡 Aguardando mais episódios';
+  if (released.isNotEmpty && watched == released.length && ended) {
+    return 'Finalizado';
   }
   return '🟡 Pendente';
 }
