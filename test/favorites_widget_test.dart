@@ -32,8 +32,22 @@ void main() {
 
     expect(state.favorites.length, 3);
     expect(find.byTooltip('Remover favorito'), findsNWidgets(3));
-    expect(find.byType(Image), findsWidgets);
   });
+  testWidgets('profile favorites display poster thumbnails', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(dataStore: MemoryAppDataStore());
+    await state.ready;
+    await state.addMedia(const MediaItem(
+      id: 'favorite-poster', title: 'Filme com capa', type: MediaType.movie,
+      posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg', isFavorite: true,
+    ));
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: state, child: const MaterialApp(home: ProfileScreen()),
+    ));
+    expect(find.text('Filme com capa'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
   testWidgets('TV Shows can mark every released episode in all seasons as watched', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(dataStore: MemoryAppDataStore());
