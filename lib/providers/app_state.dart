@@ -53,6 +53,11 @@ class AppState extends ChangeNotifier {
   List<MediaItem> get series => _items.where((e) => e.type == MediaType.series).toList();
   List<MediaItem> get movies => _items.where((e) => e.type == MediaType.movie).toList();
   List<MediaItem> get favorites => _items.where((e) => e.isFavorite).toList();
+  List<MediaItem> get watchlist => _items.where((e) => e.isWatchlisted).toList();
+  List<MediaItem> get unstartedSeries => _items.where((e) =>
+      e.type == MediaType.series && !e.isWatched && e.watchedEpisodes == 0).toList();
+  List<MediaItem> get inProgressSeries => _items.where((e) =>
+      e.type == MediaType.series && (e.isWatched || e.watchedEpisodes > 0)).toList();
   int get watchedEpisodes => series.fold(0, (n, e) => n + e.watchedEpisodes);
   int get watchedMovies => movies.where((e) => e.isWatched).length;
 
@@ -333,6 +338,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> toggleFavorite(String id) => _replace(id, (e) => e.copyWith(isFavorite: !e.isFavorite));
+  Future<void> toggleWatchlist(String id) => _replace(id, (e) => e.copyWith(isWatchlisted: !e.isWatchlisted));
   Future<void> toggleMovieWatched(String id) => _replace(id, (e) => e.copyWith(isWatched: !e.isWatched));
   Future<void> markNextEpisode(String id) => _replace(id, (e) => e.copyWith(
     watchedEpisodes: (e.watchedEpisodes + 1).clamp(0, e.totalEpisodes),
@@ -353,6 +359,17 @@ class AppState extends ChangeNotifier {
     final exists = _items.any((item) => item.id == id);
     if (exists) {
       _items.removeWhere((item) => item.id == id);
+      for (var index = 0; index < _userLists.length; index++) {
+        final ids = List<String>.from(_userLists[index]['item_ids'] as List? ?? const []);
+        if (ids.remove(id)) {
+          _userLists[index] = {
+            ..._userLists[index],
+            'item_ids': ids,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          };
+        }
+      }
+      unawaited(_persistLists());
       _addTombstone('media_items', id);
       notifyListeners();
       await _persist();
