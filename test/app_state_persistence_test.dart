@@ -19,6 +19,9 @@ void main() {
       title: 'Exemplo',
       type: MediaType.series,
       year: 2025,
+      endYear: 2026,
+      status: 'Ended',
+      certification: '16',
       totalEpisodes: 12,
       watchedEpisodes: 4,
       isFavorite: true,
@@ -29,6 +32,9 @@ void main() {
     expect(restored.id, item.id);
     expect(restored.title, item.title);
     expect(restored.type, item.type);
+    expect(restored.endYear, 2026);
+    expect(restored.status, 'Ended');
+    expect(restored.certification, '16');
     expect(restored.progress, closeTo(1 / 3, 0.0001));
     expect(restored.isFavorite, isTrue);
     expect(restored.createdAt, isNull);
