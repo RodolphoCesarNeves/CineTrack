@@ -79,4 +79,46 @@ void main() {
     expect(series.seasons.expand((season) => season.episodes).every((episode) => episode.isWatched), isTrue);
   });
 
+  testWidgets('TV Shows sorts tracking statuses and filters series', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(dataStore: MemoryAppDataStore());
+    await state.ready;
+    final yesterday = DateTime.now().subtract(const Duration(days: 2)).toIso8601String().substring(0, 10);
+    Season season(String id, bool watched) => Season(
+      id: id, number: 1, name: 'Temporada 1',
+      episodes: [Episode(id: 'episode-$id', number: 1, name: 'Episódio', airDate: yesterday, isWatched: watched)],
+    );
+    await state.addMedia(MediaItem(
+      id: 'pending', title: 'B - Pendente', type: MediaType.series,
+      status: 'Returning Series', isStarted: true, seasons: [season('pending-season', false)],
+    ));
+    await state.addMedia(MediaItem(
+      id: 'finished', title: 'C - Finalizada', type: MediaType.series,
+      status: 'Ended', isStarted: true, seasons: [season('finished-season', true)],
+    ));
+    await state.addMedia(MediaItem(
+      id: 'unstarted', title: 'A - Não iniciada', type: MediaType.series,
+      status: 'Returning Series', isStarted: false, seasons: [season('unstarted-season', false)],
+    ));
+
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: state, child: const MaterialApp(home: WatchScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    final unstartedY = tester.getTopLeft(find.text('A - Não iniciada')).dy;
+    final pendingY = tester.getTopLeft(find.text('B - Pendente')).dy;
+    final finishedY = tester.getTopLeft(find.text('C - Finalizada')).dy;
+    expect(unstartedY, lessThan(pendingY));
+    expect(pendingY, lessThan(finishedY));
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finalizadas').last);
+    await tester.pumpAndSettle();
+    expect(find.text('C - Finalizada'), findsOneWidget);
+    expect(find.text('A - Não iniciada'), findsNothing);
+    expect(find.text('B - Pendente'), findsNothing);
+  });
+
 }
