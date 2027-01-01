@@ -84,7 +84,7 @@ class AppState extends ChangeNotifier {
         ..clear()
         ..addAll((jsonDecode(prefs.getString(_tombstonesKey) ?? '[]') as List)
             .whereType<Map>().map((row) => Map<String, dynamic>.from(row)));
-      _linkedBackupPath = prefs.getString('cinetrack.backup.linked_path.v1');
+      _linkedBackupPath = await _backupFiles.linkedPath;
       accentColorValue = prefs.getInt(_accentKey) ?? defaultAccentColor;
       final savedTheme = prefs.getString(_themeKey);
       if (savedTheme == ThemeMode.light.name) themeMode = ThemeMode.light;
