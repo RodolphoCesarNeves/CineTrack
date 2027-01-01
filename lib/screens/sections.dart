@@ -5,13 +5,27 @@ import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
 import '../providers/app_state.dart';
 
-class WatchScreen extends StatelessWidget {
+class WatchScreen extends StatefulWidget {
   const WatchScreen({super.key});
+
+  @override
+  State<WatchScreen> createState() => _WatchScreenState();
+}
+
+class _WatchScreenState extends State<WatchScreen> {
+  String _statusFilter = 'Todos';
 
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
     final orderedSeries = [...state.trackedSeries]
-      ..sort((a, b) => b.watchedEpisodes.compareTo(a.watchedEpisodes));
+      ..sort((a, b) {
+        final byStatus = _seriesTrackingPriority(a).compareTo(_seriesTrackingPriority(b));
+        if (byStatus != 0) return byStatus;
+        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
+    final filteredSeries = _statusFilter == 'Todos'
+        ? orderedSeries
+        : orderedSeries.where((item) => _seriesTrackingFilterLabel(item) == _statusFilter).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
@@ -19,12 +33,32 @@ class WatchScreen extends StatelessWidget {
         const Text('TV Shows', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         const Text('Suas séries acompanhadas aparecem aqui.'),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          value: _statusFilter,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Filtrar por status',
+            prefixIcon: Icon(Icons.filter_list),
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+          items: const [
+            DropdownMenuItem(value: 'Todos', child: Text('Todos os status')),
+            DropdownMenuItem(value: 'Ainda não iniciado', child: Text('Ainda não iniciadas')),
+            DropdownMenuItem(value: 'Pendente', child: Text('Pendentes')),
+            DropdownMenuItem(value: 'Finalizado', child: Text('Finalizadas')),
+          ],
+          onChanged: (value) => setState(() => _statusFilter = value ?? 'Todos'),
+        ),
+        const SizedBox(height: 16),
         const _SectionTitle('Próximos episódios'),
         if (orderedSeries.isEmpty)
           const Text('Inicie uma série em “Não iniciadas” para acompanhar os próximos episódios.')
+        else if (filteredSeries.isEmpty)
+          const Text('Nenhuma série encontrada com esse status.')
         else
-          ...orderedSeries.map((item) => Card(
+          ...filteredSeries.map((item) => Card(
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
               key: ValueKey('series-${item.id}'),
@@ -316,6 +350,26 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
       }),
     ),
   );
+}
+
+int _seriesTrackingPriority(MediaItem item) {
+  switch (_seriesTrackingFilterLabel(item)) {
+    case 'Ainda não iniciado':
+      return 0;
+    case 'Pendente':
+      return 1;
+    case 'Finalizado':
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+String _seriesTrackingFilterLabel(MediaItem item) {
+  final status = _seriesTrackingStatus(item);
+  if (status.contains('Ainda não iniciado')) return 'Ainda não iniciado';
+  if (status.contains('Finalizado')) return 'Finalizado';
+  return 'Pendente';
 }
 
 bool _isEndedSeries(MediaItem item) =>
