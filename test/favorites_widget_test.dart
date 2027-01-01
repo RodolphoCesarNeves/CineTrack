@@ -67,7 +67,7 @@ void main() {
       ],
     ));
     await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: state, child: const MaterialApp(home: WatchScreen()),
+      value: state, child: const MaterialApp(home: Scaffold(body: WatchScreen())),
     ));
     await tester.tap(find.text('Série completa'));
     await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
     ));
 
     await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: state, child: const MaterialApp(home: WatchScreen()),
+      value: state, child: const MaterialApp(home: Scaffold(body: WatchScreen())),
     ));
     await tester.pumpAndSettle();
 
