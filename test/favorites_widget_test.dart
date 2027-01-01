@@ -71,7 +71,7 @@ void main() {
     ));
     await tester.tap(find.text('Série completa'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Marcar todos os episódios como assistidos'));
+    await tester.tap(find.text('Marcar como assistida'));
     await tester.pumpAndSettle();
     final series = state.items.single;
     expect(series.watchedEpisodes, 3);
