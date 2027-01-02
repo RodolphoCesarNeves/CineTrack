@@ -231,9 +231,9 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> searchMedia(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
+  Future<void> searchMedia(String query, {String type = 'multi', int? year, int? genreId, String? certification, String sortBy = 'popular'}) async {
     final term = query.trim();
-    if (term.isEmpty) {
+    if (term.isEmpty && year == null && genreId == null && certification == null && sortBy != 'rating') {
       searchResults = const [];
       searchError = null;
       notifyListeners();
@@ -252,7 +252,7 @@ class AppState extends ChangeNotifier {
         );
         _mediaRepository = repository;
       }
-      final response = await repository.search(term, type: type, year: year, genreId: genreId, certification: certification);
+      final response = await repository.search(term, type: type, year: year, genreId: genreId, certification: certification, sortBy: sortBy);
       searchResults = response == null
           ? const []
           : repository.normalizeResults(response, requestedType: type);
