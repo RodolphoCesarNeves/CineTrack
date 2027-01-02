@@ -144,6 +144,7 @@ class AppState extends ChangeNotifier {
         status: metadata['status'] as String?,
         endYear: metadata['end_year'] as int?,
         certification: metadata['certification'] as String?,
+        genreIds: (metadata['genre_ids'] as List? ?? const []).whereType<num>().map((id) => id.toInt()).toList(),
         voteCount: metadata['vote_count'] as int?,
         providerNames: (metadata['provider_names'] as List? ?? const []).whereType<String>().toList(),
         providerLogoUrls: (metadata['provider_logo_urls'] as List? ?? const []).whereType<String>().toList(),
