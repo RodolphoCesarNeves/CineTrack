@@ -101,8 +101,7 @@ class _WatchScreenState extends State<WatchScreen> {
                 ]),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 if (item.genreIds.isNotEmpty)
-                  Text('Gêneros: ${item.genreIds.map(_genreNameShared).join(' • ')}',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                  _genreTags(item.genreIds),
                 _certificationBadge(item.certification),
                 _providerBadges(item),
               ]),
@@ -254,7 +253,7 @@ class MoviesScreen extends StatelessWidget {
                   Text('${item.year ?? 'Ano indisponível'} • ${item.runtimeMinutes == null ? 'Duração indisponível' : '${item.runtimeMinutes} min'}'),
                   if (item.rating != null) _catalogueRating(item.rating!),
                   _certificationBadge(item.certification),
-                  Text('Gêneros: ${item.genreIds.isEmpty ? 'Não informados' : item.genreIds.map(_genreNameShared).join(', ')}'),
+                  if (item.genreIds.isNotEmpty) _genreTags(item.genreIds),
                   _providerBadges(item),
                   const SizedBox(height: 5),
                   Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview, maxLines: 3, overflow: TextOverflow.ellipsis),
@@ -309,7 +308,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 Text('Ano de encerramento: ${saved.endYear}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
               _certificationBadge(saved.certification),
-              Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
+              if (saved.genreIds.isNotEmpty) _genreTags(saved.genreIds),
               _providerBadges(saved),
               Wrap(children: [
                 IconButton(tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
@@ -340,7 +339,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 const SizedBox(height: 8),
                 Text(saved.overview.isEmpty ? 'Sinopse indisponível.' : saved.overview),
                 const SizedBox(height: 12),
-                Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
+                if (saved.genreIds.isNotEmpty) _genreTags(saved.genreIds),
                 if (saved.rating != null) ...[const SizedBox(height: 10), _catalogueRating(saved.rating!)],
                 const SizedBox(height: 12),
                 const Text('Sua avaliação'),
@@ -528,6 +527,42 @@ String _genreNameShared(int id) {
     80: 'Crime', 99: 'Documentário', 18: 'Drama', 10751: 'Família', 14: 'Fantasia',
     878: 'Ficção científica', 9648: 'Mistério', 10749: 'Romance', 53: 'Suspense', 27: 'Terror'};
   return names[id] ?? 'Outro';
+}
+
+Color _genreColor(int id) => switch (id) {
+  27 || 80 => const Color(0xFFB3263E), // Terror / Crime: vermelho-sangue
+  28 || 12 => const Color(0xFFE87524), // Ação / Aventura: laranja vibrante
+  53 || 9648 => const Color(0xFF34516F), // Suspense / Mistério: azul escuro
+  878 => const Color(0xFF16BDEB), // Ficção científica: ciano elétrico
+  14 => const Color(0xFF9B59B6), // Fantasia: roxo intenso
+  10749 => const Color(0xFFE78AAE), // Romance: rosa suave
+  35 => const Color(0xFFE9B92E), // Comédia: amarelo
+  18 => const Color(0xFF8A7562), // Drama: tons terrosos
+  16 => const Color(0xFF18A999), // Animação: verde-azulado
+  99 => const Color(0xFF718096), // Documentário: cinza-azulado
+  10751 => const Color(0xFF43A66D), // Família: verde
+  _ => const Color(0xFF68758A),
+};
+
+Widget _genreTags(List<int> ids, {int maxItems = 8}) {
+  if (ids.isEmpty) return const SizedBox.shrink();
+  return Wrap(
+    spacing: 6,
+    runSpacing: 5,
+    children: ids.take(maxItems).map((id) {
+      final color = _genreColor(id);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18),
+          border: Border.all(color: color.withValues(alpha: 0.75)),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(_genreNameShared(id),
+          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+      );
+    }).toList(),
+  );
 }
 
 class DiscoverScreen extends StatefulWidget {
@@ -817,8 +852,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       if (displayItem.certification != null)
                         Text('Classificação ${displayItem.certification}', style: Theme.of(context).textTheme.bodySmall),
                       if (displayItem.genreIds.isNotEmpty)
-                        Text(displayItem.genreIds.take(2).map(_genreNameShared).join(' • '),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                        _genreTags(displayItem.genreIds, maxItems: 2),
                       if (displayItem.providerNames.isNotEmpty)
                         _providerBadges(displayItem),
                     ]),
@@ -922,7 +956,7 @@ class ListsScreen extends StatelessWidget {
                         Text(item.type == MediaType.series ? 'Série' : 'Filme'),
                         if (item.rating != null) Text('TMDB ${item.rating!.toStringAsFixed(1)}/10 • ${(item.rating! * 10).round()}%'),
                         if (item.certification != null) Text('Classificação: ${item.certification}'),
-                        if (item.genreIds.isNotEmpty) Text(item.genreIds.map(_genreNameShared).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (item.genreIds.isNotEmpty) _genreTags(item.genreIds, maxItems: 3),
                       ]),
                       onTap: () => _showLibraryMediaDetails(context, item),
                       trailing: IconButton(
