@@ -124,10 +124,12 @@ class AppState extends ChangeNotifier {
 
   bool isLoadingSeasons(String id) => _loadingSeasonIds.contains(id);
   final Set<String> _loadingSeasonIds = {};
+  final Set<String> _loadingMetadataIds = {};
+  bool isLoadingMetadata(String id) => _loadingMetadataIds.contains(id);
 
   Future<void> loadMediaMetadata(String mediaId) async {
     final index = _items.indexWhere((item) => item.id == mediaId);
-    if (index < 0) return;
+    if (index < 0 || !_loadingMetadataIds.add(mediaId)) return;
     final item = _items[index];
     try {
       var repository = _mediaRepository;
@@ -154,6 +156,8 @@ class AppState extends ChangeNotifier {
       await _persist();
     } catch (_) {
       // Metadata is supplemental; existing catalogue information remains usable.
+    } finally {
+      _loadingMetadataIds.remove(mediaId);
     }
   }
 
