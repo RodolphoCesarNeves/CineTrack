@@ -216,16 +216,18 @@ test("filter-only discovery returns movie and TV results without a search term",
 });
 
 test("top-rated discovery sorts by vote average and excludes low-vote noise", async () => {
-  let upstreamUrl;
+  const upstreamUrls = [];
   globalThis.fetch = async url => {
-    upstreamUrl = new URL(url);
-    return Response.json({ results: [{ id: 1, title: "Avaliado", vote_average: 9.1 }] });
+    upstreamUrls.push(new URL(url));
+    return Response.json({ results: [{ id: upstreamUrls.length, title: "Avaliado", vote_average: 9.1 }] });
   };
   const response = await call("/api/search?type=multi&sort=rating");
   assert.equal(response.status, 200);
-  assert.equal(upstreamUrl.pathname, "/3/discover/movie");
-  assert.equal(upstreamUrl.searchParams.get("sort_by"), "vote_average.desc");
-  assert.equal(upstreamUrl.searchParams.get("vote_count.gte"), "50");
+  assert.deepEqual(upstreamUrls.map(url => url.pathname), ["/3/discover/movie", "/3/discover/tv"]);
+  for (const upstreamUrl of upstreamUrls) {
+    assert.equal(upstreamUrl.searchParams.get("sort_by"), "vote_average.desc");
+    assert.equal(upstreamUrl.searchParams.get("vote_count.gte"), "50");
+  }
 });
 
 test("search without a term or filters is rejected", async () => {
