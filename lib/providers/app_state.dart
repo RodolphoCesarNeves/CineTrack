@@ -124,10 +124,14 @@ class AppState extends ChangeNotifier {
 
   bool isLoadingSeasons(String id) => _loadingSeasonIds.contains(id);
   final Set<String> _loadingSeasonIds = {};
+  final Set<String> _loadingMetadataIds = {};
+  final Set<String> _loadedMetadataIds = {};
+  bool isLoadingMetadata(String id) => _loadingMetadataIds.contains(id);
+  bool hasLoadedMetadata(String id) => _loadedMetadataIds.contains(id);
 
   Future<void> loadMediaMetadata(String mediaId) async {
     final index = _items.indexWhere((item) => item.id == mediaId);
-    if (index < 0) return;
+    if (index < 0 || !_loadingMetadataIds.add(mediaId)) return;
     final item = _items[index];
     try {
       var repository = _mediaRepository;
@@ -138,18 +142,25 @@ class AppState extends ChangeNotifier {
       }
       final metadata = await repository.fetchMediaMetadata(mediaId, item.type);
       if (metadata == null) return;
+      _loadedMetadataIds.add(mediaId);
       final current = _items.indexWhere((entry) => entry.id == mediaId);
       if (current < 0) return;
       _items[current] = _items[current].copyWith(
         status: metadata['status'] as String?,
         endYear: metadata['end_year'] as int?,
         certification: metadata['certification'] as String?,
+        genreIds: (metadata['genre_ids'] as List? ?? const []).whereType<num>().map((id) => id.toInt()).toList(),
+        voteCount: metadata['vote_count'] as int?,
+        providerNames: (metadata['provider_names'] as List? ?? const []).whereType<String>().toList(),
+        providerLogoUrls: (metadata['provider_logo_urls'] as List? ?? const []).whereType<String>().toList(),
         updatedAt: DateTime.now().toUtc(),
       );
       notifyListeners();
       await _persist();
     } catch (_) {
       // Metadata is supplemental; existing catalogue information remains usable.
+    } finally {
+      _loadingMetadataIds.remove(mediaId);
     }
   }
 
@@ -227,9 +238,9 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> searchMedia(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
+  Future<void> searchMedia(String query, {String type = 'multi', int? year, int? genreId, String? certification, String sortBy = 'popular'}) async {
     final term = query.trim();
-    if (term.isEmpty) {
+    if (term.isEmpty && year == null && genreId == null && certification == null && sortBy != 'rating') {
       searchResults = const [];
       searchError = null;
       notifyListeners();
@@ -248,7 +259,7 @@ class AppState extends ChangeNotifier {
         );
         _mediaRepository = repository;
       }
-      final response = await repository.search(term, type: type, year: year, genreId: genreId, certification: certification);
+      final response = await repository.search(term, type: type, year: year, genreId: genreId, certification: certification, sortBy: sortBy);
       searchResults = response == null
           ? const []
           : repository.normalizeResults(response, requestedType: type);
@@ -259,6 +270,7 @@ class AppState extends ChangeNotifier {
           'rateLimited' => 'O catálogo recebeu muitas solicitações. Aguarde um pouco e tente novamente.',
           'timeout' => 'O catálogo demorou para responder. Verifique a conexão e tente novamente.',
           'network' => 'Sem conexão com o catálogo. Verifique sua internet e tente novamente.',
+          'yearRequired' => 'Selecione um ano para pesquisar sem informar um título.',
           'unavailable' || 'invalidResponse' => 'O catálogo está temporariamente indisponível. Tente novamente.',
           _ => 'Nenhum resultado encontrado.',
         };

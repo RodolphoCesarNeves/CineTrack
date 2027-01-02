@@ -20,6 +20,7 @@ void main() {
             'release_date': '2024-05-01',
             'poster_path': '/poster.jpg',
             'vote_average': 7.8,
+            'vote_count': 456,
           },
           {
             'id': 202,
@@ -35,6 +36,7 @@ void main() {
       expect(items[0].year, 2024);
       expect(items[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
       expect(items[0].rating, 7.8);
+      expect(items[0].voteCount, 456);
       expect(items[1].type, MediaType.series);
       expect(items[1].title, 'Série de teste');
     });
@@ -144,5 +146,53 @@ void main() {
     expect(captured?.queryParameters['type'], 'movie');
     expect(captured?.headers.containsKey('Authorization'), isFalse);
     expect(repository.normalizeResults(response!).single.id, 'tmdb:603');
+  });
+
+  test('loads Brazilian TV certification and streaming providers from dedicated TMDB endpoints', () async {
+  final dio = Dio();
+  final requestedPaths = <String>[];
+  dio.interceptors.add(InterceptorsWrapper(
+    onRequest: (options, handler) {
+      requestedPaths.add(options.uri.path);
+      final data = switch (options.uri.path) {
+        '/api/tv/250307' => {
+          'id': 250307,
+          'status': 'Returning Series',
+          'genres': [{'id': 18, 'name': 'Drama'}],
+          'last_air_date': '2025-01-01',
+          'vote_count': 1200,
+        },
+        '/api/tv/250307/content-ratings' => {
+          'results': [
+            {'iso_3166_1': 'US', 'rating': 'TV-MA'},
+            {'iso_3166_1': 'BR', 'rating': '14'},
+          ],
+        },
+        '/api/tv/250307/providers' => {
+          'results': {
+            'BR': {
+              'flatrate': [
+                {'provider_name': 'Prime Video', 'logo_path': '/prime.jpg'},
+              ],
+            },
+          },
+        },
+        _ => <String, dynamic>{},
+      };
+      handler.resolve(Response(requestOptions: options, data: data));
+    },
+  ));
+  final repository = MediaRepository(client: MediaApiClient(dio: dio));
+
+  final metadata = await repository.fetchMediaMetadata('tmdb:250307', MediaType.series);
+
+  expect(requestedPaths, containsAll([
+    '/api/tv/250307',
+    '/api/tv/250307/content-ratings',
+    '/api/tv/250307/providers',
+  ]));
+  expect(metadata?['certification'], '14');
+  expect(metadata?['provider_names'], ['Prime Video']);
+  expect(metadata?['provider_logo_urls'], ['https://image.tmdb.org/t/p/w500/prime.jpg']);
   });
 }

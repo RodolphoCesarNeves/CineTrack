@@ -14,6 +14,15 @@ class WatchScreen extends StatefulWidget {
 
 class _WatchScreenState extends State<WatchScreen> {
   String _statusFilter = 'Todos';
+  void _loadMissingMetadata(AppState state, List<MediaItem> series) {
+    for (final item in series) {
+      final missingMetadata = item.certification == null || item.providerNames.isEmpty;
+      if (!item.id.startsWith('tmdb:') || !missingMetadata || state.isLoadingMetadata(item.id) || state.hasLoadedMetadata(item.id)) continue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) state.loadMediaMetadata(item.id);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
@@ -23,6 +32,7 @@ class _WatchScreenState extends State<WatchScreen> {
         if (byStatus != 0) return byStatus;
         return a.title.toLowerCase().compareTo(b.title.toLowerCase());
       });
+    _loadMissingMetadata(state, orderedSeries);
     final filteredSeries = _statusFilter == 'Todos'
         ? orderedSeries
         : orderedSeries.where((item) => _seriesTrackingFilterLabel(item) == _statusFilter).toList();
@@ -49,6 +59,8 @@ class _WatchScreenState extends State<WatchScreen> {
             DropdownMenuItem(value: 'Pendente', child: Text('Pendentes')),
             DropdownMenuItem(value: 'Finalizado', child: Text('Finalizadas')),
           ],
+          menuMaxHeight: 280,
+          alignment: AlignmentDirectional.centerStart,
           onChanged: (value) => setState(() => _statusFilter = value ?? 'Todos'),
         ),
         const SizedBox(height: 16),
@@ -87,7 +99,10 @@ class _WatchScreenState extends State<WatchScreen> {
                     style: TextStyle(color: _seriesTrackingStatusColor(item), fontWeight: FontWeight.w600)),
                 ]),
                 if (item.rating != null) _catalogueRating(item.rating!),
+                if (item.genreIds.isNotEmpty)
+                  _genreTags(item.genreIds),
                 _certificationBadge(item.certification),
+                _providerBadges(item),
               ]),
               onExpansionChanged: (expanded) { if (expanded) { state.loadMediaMetadata(item.id); state.loadSeasons(item.id); } },
               children: [
@@ -237,6 +252,8 @@ class MoviesScreen extends StatelessWidget {
                   Text('${item.year ?? 'Ano indisponível'} • ${item.runtimeMinutes == null ? 'Duração indisponível' : '${item.runtimeMinutes} min'}'),
                   if (item.rating != null) _catalogueRating(item.rating!),
                   _certificationBadge(item.certification),
+                  if (item.genreIds.isNotEmpty) _genreTags(item.genreIds),
+                  _providerBadges(item),
                   const SizedBox(height: 5),
                   Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview, maxLines: 3, overflow: TextOverflow.ellipsis),
                   Wrap(children: [
@@ -290,6 +307,8 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 Text('Ano de encerramento: ${saved.endYear}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
               _certificationBadge(saved.certification),
+              if (saved.genreIds.isNotEmpty) _genreTags(saved.genreIds),
+              _providerBadges(saved),
               Wrap(children: [
                 IconButton(tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
                   onPressed: () => state.toggleFavorite(saved.id),
@@ -319,7 +338,7 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 const SizedBox(height: 8),
                 Text(saved.overview.isEmpty ? 'Sinopse indisponível.' : saved.overview),
                 const SizedBox(height: 12),
-                Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
+                if (saved.genreIds.isNotEmpty) _genreTags(saved.genreIds),
                 if (saved.rating != null) ...[const SizedBox(height: 10), _catalogueRating(saved.rating!)],
                 const SizedBox(height: 12),
                 const Text('Sua avaliação'),
@@ -430,9 +449,20 @@ String _seriesStatusText(MediaItem item) {
 
 Widget _catalogueRating(double rating) {
   final color = rating >= 9 ? Colors.green : rating >= 8 ? Colors.blue :
-    rating >= 7 ? Colors.amber : rating >= 5 ? Colors.orange : Colors.red;
-  return Text('Nota TMDB: ${rating.toStringAsFixed(1)}/10',
-    style: TextStyle(color: color, fontWeight: FontWeight.bold));
+    rating >= 7 ? Colors.amber : rating >= 6 ? Colors.orange : Colors.red;
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text('Nota TMDB: ${rating.toStringAsFixed(1)}/10',
+      style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 4),
+    SizedBox(width: 190, child: Row(children: [
+      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+        value: (rating / 10).clamp(0, 1), minHeight: 7, backgroundColor: Colors.white12,
+        valueColor: AlwaysStoppedAnimation<Color>(color),
+      ))),
+      const SizedBox(width: 8),
+      Text('${(rating * 10).round()}%', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+    ])),
+  ]);
 }
 
 Widget _certificationBadge(String? value) {
@@ -457,11 +487,102 @@ Widget _certificationBadge(String? value) {
       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)));
 }
 
+Widget _providerBadges(MediaItem item) {
+  if (item.providerNames.isEmpty) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 5),
+      child: Text('Disponibilidade no Brasil não informada pelo TMDB',
+        style: TextStyle(color: Colors.grey, fontSize: 12)),
+    );
+  }
+  return Padding(padding: const EdgeInsets.only(top: 6), child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('Onde assistir no Brasil', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      Wrap(
+    spacing: 6, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      ...List.generate(item.providerNames.length, (index) {
+        final name = item.providerNames[index];
+        final logo = index < item.providerLogoUrls.length ? item.providerLogoUrls[index] : null;
+        return Tooltip(message: name, child: logo == null || logo.isEmpty
+          ? Chip(label: Text(name), visualDensity: VisualDensity.compact)
+          : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(
+              logo, width: 28, height: 28, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Chip(label: Text(name), visualDensity: VisualDensity.compact),
+            )));
+      }),
+      ]),
+      const SizedBox(height: 3),
+      const Text('Disponibilidade: TMDB / JustWatch',
+        style: TextStyle(fontSize: 10, color: Colors.grey)),
+    ],
+  ));
+}
+
 String _genreNameShared(int id) {
-  const names = <int, String>{28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia',
-    80: 'Crime', 99: 'Documentário', 18: 'Drama', 10751: 'Família', 14: 'Fantasia',
-    878: 'Ficção científica', 9648: 'Mistério', 10749: 'Romance', 53: 'Suspense', 27: 'Terror'};
-  return names[id] ?? 'Outro';
+  // IDs oficiais TMDB para filmes e séries; IDs diferentes podem representar
+  // o mesmo gênero entre os catálogos de cinema e televisão.
+  const names = <int, String>{
+    28: 'Ação', 10759: 'Ação', 12: 'Aventura', 16: 'Animação',
+    35: 'Comédia', 80: 'Crime', 99: 'Documentário', 18: 'Drama',
+    10751: 'Família', 10762: 'Família', 14: 'Fantasia',
+    878: 'Ficção científica', 10765: 'Ficção científica',
+    9648: 'Mistério', 10749: 'Romance', 53: 'Thriller',
+    27: 'Terror', 37: 'Faroeste', 36: 'História',
+    10752: 'Guerra', 10768: 'Guerra', 10763: 'Investigação',
+    10764: 'Reality', 10766: 'Drama', 10767: 'Talk show',
+    10770: 'Filme para TV', 10402: 'Música',
+  };
+  return names[id] ?? 'Gênero não mapeado';
+}
+
+Color _genreColor(int id) => switch (id) {
+  27 => const Color(0xFFE53955),       // Terror
+  80 => const Color(0xFF9C315B),       // Crime
+  28 || 10759 => const Color(0xFFFF7A30), // Ação
+  12 => const Color(0xFFD99A28),       // Aventura
+  53 => const Color(0xFF4169E1),       // Thriller
+  9648 => const Color(0xFF6750A4),     // Mistério
+  878 || 10765 => const Color(0xFF00AFC1), // Ficção científica
+  14 => const Color(0xFF9B59B6),       // Fantasia
+  10749 => const Color(0xFFE56AA6),    // Romance
+  35 => const Color(0xFFF2C230),       // Comédia
+  18 || 10766 => const Color(0xFF9A725B), // Drama
+  16 => const Color(0xFF20A88A),       // Animação
+  99 => const Color(0xFF6886A5),       // Documentário
+  10751 || 10762 => const Color(0xFF43A66D), // Família
+  37 => const Color(0xFFB87942),       // Faroeste
+  36 => const Color(0xFF8D6E63),       // História
+  10752 || 10768 => const Color(0xFF596B8A), // Guerra
+  10763 => const Color(0xFF26A69A),    // Investigação / notícias
+  10402 => const Color(0xFFB45FC5),    // Música
+  10764 => const Color(0xFF7D9B50),
+  10767 => const Color(0xFF4E9AA8),
+  10770 => const Color(0xFF8A8F98),
+  _ => const Color(0xFF68758A),
+};
+
+Widget _genreTags(List<int> ids, {int maxItems = 8}) {
+  if (ids.isEmpty) return const SizedBox.shrink();
+  return Wrap(
+    spacing: 6,
+    runSpacing: 5,
+    children: ids.take(maxItems).map((id) {
+      final color = _genreColor(id);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18),
+          border: Border.all(color: color.withValues(alpha: 0.75)),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(_genreNameShared(id),
+          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+      );
+    }).toList(),
+  );
 }
 
 class DiscoverScreen extends StatefulWidget {
@@ -493,7 +614,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     'Ficção científica': 878,
     'Mistério': 9648,
     'Romance': 10749,
-    'Suspense': 53,
+    'Thriller': 53,
+    'Faroeste': 37,
+    'História': 36,
+    'Guerra': 10752,
+    'Investigação': 10763,
     'Terror': 27,
   };
 
@@ -503,14 +628,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     super.dispose();
   }
 
+  bool get _hasSearchTerm => _controller.text.trim().isNotEmpty;
+  bool get _canSearch => _hasSearchTerm || _year != null;
+
   Future<void> _search() async {
     FocusScope.of(context).unfocus();
+    if (!_canSearch) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe um título ou selecione um ano para habilitar os demais filtros.')),
+      );
+      return;
+    }
     await context.read<AppState>().searchMedia(
       _controller.text,
       type: _type,
       year: _year,
       genreId: _genreId,
       certification: _certification == 'Todos' ? null : _certification,
+      sortBy: _sort,
     );
   }
 
@@ -608,7 +743,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 tooltip: 'Pesquisar',
-                onPressed: state.isSearching ? null : _search,
+                onPressed: state.isSearching || !_canSearch ? null : _search,
                 icon: const Icon(Icons.search),
               ),
               filled: true,
@@ -625,7 +760,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 DropdownMenuItem(value: 'movie', child: Text('Filmes')),
                 DropdownMenuItem(value: 'tv', child: Text('Séries')),
               ],
-              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_canSearch) _search(); },
             ),
             _filter<int?>(
               label: 'Ano',
@@ -635,13 +770,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ...List.generate(DateTime.now().year - 1949, (i) => DateTime.now().year - i)
                   .map((year) => DropdownMenuItem<int?>(value: year, child: Text('$year'))),
               ],
-              onChanged: (value) { setState(() => _year = value); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _year = value); if (_canSearch) _search(); },
             ),
             _filter<int?>(
               label: 'Gênero',
               value: _genreId,
               items: _genres.entries.map((entry) => DropdownMenuItem<int?>(value: entry.value, child: Text(entry.key))).toList(),
-              onChanged: (value) { setState(() => _genreId = value); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _genreId = value); if (_canSearch) _search(); },
             ),
             _filter<String>(
               label: 'Classificação',
@@ -649,7 +784,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               items: const ['Todos', 'L', '10', '12', '14', '16', '18']
                 .map((value) => DropdownMenuItem(value: value, child: Text(value == 'Todos' ? value : value == 'L' ? 'Livre' : '$value anos'))
                 ).toList(),
-              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_canSearch) _search(); },
             ),
             _filter<String>(
               label: 'Ordenar',
@@ -657,14 +792,20 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               items: const [
                 DropdownMenuItem(value: 'popular', child: Text('Popularidade')),
                 DropdownMenuItem(value: 'title', child: Text('Nome A–Z')),
-                DropdownMenuItem(value: 'rating', child: Text('Maior nota')),
+                DropdownMenuItem(value: 'rating', child: Text('Mais bem avaliados')),
                 DropdownMenuItem(value: 'newest', child: Text('Mais recentes')),
               ],
-              onChanged: (value) => setState(() => _sort = value ?? 'popular'),
+              onChanged: (value) { setState(() => _sort = value ?? 'popular'); if (_canSearch) _search(); },
             ),
           ]),
           const SizedBox(height: 16),
-          if (state.isSearching)
+          if (!_canSearch)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+              child: Text('Para pesquisar sem informar um título, selecione primeiro um ano. Depois você poderá combinar gênero, classificação e ordenação.',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+            )
+          else if (state.isSearching)
             const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
           else if (state.searchError != null)
             Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(children: [
@@ -675,7 +816,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               OutlinedButton.icon(onPressed: _search, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
             ])))
           else if (results.isEmpty)
-            const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Pesquise para encontrar filmes e séries.')))
+            const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Informe um termo de busca ou selecione um filtro para encontrar filmes e séries.')))
           else
             LayoutBuilder(builder: (context, constraints) {
               final columns = (constraints.maxWidth / 145).floor().clamp(2, 6).toInt();
@@ -687,12 +828,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 12,
-                  childAspectRatio: .57,
+                  childAspectRatio: .49,
                 ),
                 itemBuilder: (context, index) {
                   final item = results[index];
                   final matches = state.items.where((entry) => entry.id == item.id).toList(growable: false);
                   final saved = matches.isEmpty ? null : matches.first;
+                  final displayItem = saved ?? item;
                   return InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => _showDetails(item),
@@ -744,6 +886,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text('${item.year ?? 'Ano n/d'} • ${item.type == MediaType.series ? 'Série' : 'Filme'}',
                         style: Theme.of(context).textTheme.bodySmall, maxLines: 1),
+                      if (displayItem.rating != null)
+                        Text('TMDB ${displayItem.rating!.toStringAsFixed(1)} • ${(displayItem.rating! * 10).round()}%',
+                          style: Theme.of(context).textTheme.bodySmall),
+                      if (displayItem.certification != null)
+                        Text('Classificação ${displayItem.certification}', style: Theme.of(context).textTheme.bodySmall),
+                      if (displayItem.genreIds.isNotEmpty)
+                        _genreTags(displayItem.genreIds, maxItems: 2),
+                      if (displayItem.providerNames.isNotEmpty)
+                        _providerBadges(displayItem),
                     ]),
                   );
                 },
@@ -834,8 +985,20 @@ class ListsScreen extends StatelessWidget {
                   else
                     ...selectedItems.map((item) => ListTile(
                       dense: true,
+                      leading: item.posterUrl == null
+                        ? const SizedBox(width: 48, height: 68, child: Icon(Icons.movie_outlined))
+                        : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(
+                            item.posterUrl!, width: 48, height: 68, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(width: 48, child: Icon(Icons.broken_image_outlined)),
+                          )),
                       title: Text(item.title),
-                      subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                        if (item.rating != null) Text('TMDB ${item.rating!.toStringAsFixed(1)}/10 • ${(item.rating! * 10).round()}%'),
+                        if (item.certification != null) Text('Classificação: ${item.certification}'),
+                        if (item.genreIds.isNotEmpty) _genreTags(item.genreIds, maxItems: 3),
+                      ]),
+                      onTap: () => _showLibraryMediaDetails(context, item),
                       trailing: IconButton(
                         tooltip: 'Remover desta lista',
                         icon: const Icon(Icons.remove_circle_outline),

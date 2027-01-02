@@ -17,9 +17,9 @@ class MediaRepository {
   final String traktClientId;
   final String workerBaseUrl;
 
-  Future<Map<String, dynamic>?> search(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
+  Future<Map<String, dynamic>?> search(String query, {String type = 'multi', int? year, int? genreId, String? certification, String sortBy = 'popular'}) async {
     final term = query.trim();
-    if (term.isEmpty) return null;
+    if (term.isEmpty && year == null) return {'_error': 'yearRequired'};
 
     String? failure;
     try {
@@ -35,6 +35,7 @@ class MediaRepository {
           if (year != null) 'year': year,
           if (genreId != null) 'genre': genreId,
           if (certification != null && certification != 'Todos') 'certification': certification,
+          'sort': sortBy == 'rating' ? 'rating' : 'popular',
         },
       );
       if (_has(data, 'results')) return _tag(data, 'tmdb');
@@ -73,19 +74,41 @@ class MediaRepository {
     final endpoint = type == MediaType.series ? '$workerBaseUrl/api/tv/$id' : '$workerBaseUrl/api/movie/$id';
     final data = await client.getJson(endpoint);
     if (data == null) return null;
+
+    // TMDB exposes Brazilian ratings and streaming availability as dedicated
+    // sub-resources. Fetch them independently so a missing field in the
+    // localized details response cannot silently erase valid BR metadata.
+    final certificationData = type == MediaType.series
+        ? await client.getJson('$workerBaseUrl/api/tv/$id/content-ratings')
+        : await client.getJson('$workerBaseUrl/api/movie/$id/release-dates');
     String? certification;
     if (type == MediaType.movie) {
-      final releases = _asList(_asMap(data['release_dates'])?['results']) ?? const [];
-      certification = _movieCertification(releases, 'BR') ??
-          _movieCertification(releases, 'US');
+      final releases = _asList(certificationData?['results']) ?? const [];
+      certification = _movieCertification(releases, 'BR');
     } else {
-      final ratings = _asList(_asMap(data['content_ratings'])?['results']) ?? const [];
-      certification = _seriesCertification(ratings, 'BR') ??
-          _seriesCertification(ratings, 'US');
+      final ratings = _asList(certificationData?['results']) ?? const [];
+      certification = _seriesCertification(ratings, 'BR');
     }
+    final providersData = await client.getJson('$workerBaseUrl/api/${type == MediaType.series ? 'tv' : 'movie'}/$id/providers');
+    final results = _asMap(providersData?['results']);
+    final brazil = _asMap(results?['BR']);
+    final providerRows = [...?_asList(brazil?['flatrate']), ...?_asList(brazil?['free']),
+      ...?_asList(brazil?['ads']), ...?_asList(brazil?['rent']), ...?_asList(brazil?['buy'])];
+    final seenProviders = <String>{};
+    final providers = providerRows.map(_asMap).whereType<Map<String, dynamic>>()
+      .where((row) {
+        final name = row['provider_name']?.toString().trim() ?? '';
+        return name.isNotEmpty && seenProviders.add(name);
+      }).toList();
     return {
       'status': data['status']?.toString(),
+      'genre_ids': (_asList(data['genres']) ?? const []).map(_asMap).whereType<Map<String, dynamic>>()
+          .map((genre) => genre['id']).whereType<num>().map((id) => id.toInt()).toList(),
       'end_year': _year((data['last_air_date'] ?? data['release_date'])?.toString()),
+      'vote_count': (data['vote_count'] as num?)?.toInt(),
+      // Keep each provider name paired with its own logo (some entries have no logo).
+      'provider_names': providers.map((row) => row['provider_name'].toString()).toList(),
+      'provider_logo_urls': providers.map((row) => _tmdbImage(row['logo_path']) ?? '').toList(),
       if (certification != null) 'certification': certification,
     };
   }
@@ -117,6 +140,7 @@ class MediaRepository {
     return null;
   }
 
+  // Retained for parsing compatibility; current metadata selection is BR-only.
   String _mapUsMovieRating(String value) => switch (value.toUpperCase()) {
     'G' => 'L',
     'PG' => '10',
@@ -230,6 +254,7 @@ class MediaRepository {
       status: row['status']?.toString(),
       certification: row['certification']?.toString(),
       rating: (row['vote_average'] as num?)?.toDouble(),
+      voteCount: (row['vote_count'] as num?)?.toInt(),
       genreIds: (row['genre_ids'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
     );
   }
