@@ -725,12 +725,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 12,
-                  childAspectRatio: .57,
+                  childAspectRatio: .49,
                 ),
                 itemBuilder: (context, index) {
                   final item = results[index];
                   final matches = state.items.where((entry) => entry.id == item.id).toList(growable: false);
                   final saved = matches.isEmpty ? null : matches.first;
+                  final displayItem = saved ?? item;
                   return InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => _showDetails(item),
@@ -782,6 +783,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text('${item.year ?? 'Ano n/d'} • ${item.type == MediaType.series ? 'Série' : 'Filme'}',
                         style: Theme.of(context).textTheme.bodySmall, maxLines: 1),
+                      if (displayItem.rating != null)
+                        Text('TMDB ${displayItem.rating!.toStringAsFixed(1)} • ${(displayItem.rating! * 10).round()}%',
+                          style: Theme.of(context).textTheme.bodySmall),
+                      if (displayItem.certification != null)
+                        Text('Classificação ${displayItem.certification}', style: Theme.of(context).textTheme.bodySmall),
+                      if (displayItem.genreIds.isNotEmpty)
+                        Text(displayItem.genreIds.take(2).map(_genreNameShared).join(' • '),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                      if (displayItem.providerNames.isNotEmpty)
+                        _providerBadges(displayItem),
                     ]),
                   );
                 },
