@@ -221,7 +221,7 @@ test("top-rated discovery sorts by vote average and excludes low-vote noise", as
     upstreamUrls.push(new URL(url));
     return Response.json({ results: [{ id: upstreamUrls.length, title: "Avaliado", vote_average: 9.1 }] });
   };
-  const response = await call("/api/search?type=multi&sort=rating");
+  const response = await call("/api/search?type=multi&year=2026&sort=rating");
   assert.equal(response.status, 200);
   assert.deepEqual(upstreamUrls.map(url => url.pathname), ["/3/discover/movie", "/3/discover/tv"]);
   for (const upstreamUrl of upstreamUrls) {
