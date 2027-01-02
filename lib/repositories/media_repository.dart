@@ -19,7 +19,7 @@ class MediaRepository {
 
   Future<Map<String, dynamic>?> search(String query, {String type = 'multi', int? year, int? genreId, String? certification, String sortBy = 'popular'}) async {
     final term = query.trim();
-    if (term.isEmpty && year == null && genreId == null && certification == null && sortBy != 'rating') return null;
+    if (term.isEmpty && year == null) return {'_error': 'yearRequired'};
 
     String? failure;
     try {
@@ -89,15 +89,19 @@ class MediaRepository {
       ...?_asList(brazil?['ads']), ...?_asList(brazil?['rent']), ...?_asList(brazil?['buy'])];
     final seenProviders = <String>{};
     final providers = providerRows.map(_asMap).whereType<Map<String, dynamic>>()
-      .where((row) => seenProviders.add(row['provider_name']?.toString() ?? '')).toList();
+      .where((row) {
+        final name = row['provider_name']?.toString().trim() ?? '';
+        return name.isNotEmpty && seenProviders.add(name);
+      }).toList();
     return {
       'status': data['status']?.toString(),
       'genre_ids': (_asList(data['genres']) ?? const []).map(_asMap).whereType<Map<String, dynamic>>()
           .map((genre) => genre['id']).whereType<num>().map((id) => id.toInt()).toList(),
       'end_year': _year((data['last_air_date'] ?? data['release_date'])?.toString()),
       'vote_count': (data['vote_count'] as num?)?.toInt(),
+      // Keep each provider name paired with its own logo (some entries have no logo).
       'provider_names': providers.map((row) => row['provider_name'].toString()).toList(),
-      'provider_logo_urls': providers.map((row) => _tmdbImage(row['logo_path'])).whereType<String>().toList(),
+      'provider_logo_urls': providers.map((row) => _tmdbImage(row['logo_path']) ?? '').toList(),
       if (certification != null) 'certification': certification,
     };
   }
