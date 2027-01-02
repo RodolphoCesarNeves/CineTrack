@@ -523,24 +523,45 @@ Widget _providerBadges(MediaItem item) {
 }
 
 String _genreNameShared(int id) {
-  const names = <int, String>{28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia',
-    80: 'Crime', 99: 'Documentário', 18: 'Drama', 10751: 'Família', 14: 'Fantasia',
-    878: 'Ficção científica', 9648: 'Mistério', 10749: 'Romance', 53: 'Suspense', 27: 'Terror'};
-  return names[id] ?? 'Outro';
+  // IDs oficiais TMDB para filmes e séries; IDs diferentes podem representar
+  // o mesmo gênero entre os catálogos de cinema e televisão.
+  const names = <int, String>{
+    28: 'Ação', 10759: 'Ação', 12: 'Aventura', 16: 'Animação',
+    35: 'Comédia', 80: 'Crime', 99: 'Documentário', 18: 'Drama',
+    10751: 'Família', 10762: 'Família', 14: 'Fantasia',
+    878: 'Ficção científica', 10765: 'Ficção científica',
+    9648: 'Mistério', 10749: 'Romance', 53: 'Thriller',
+    27: 'Terror', 37: 'Faroeste', 36: 'História',
+    10752: 'Guerra', 10768: 'Guerra', 10763: 'Investigação',
+    10764: 'Reality', 10766: 'Drama', 10767: 'Talk show',
+    10770: 'Filme para TV', 10402: 'Música',
+  };
+  return names[id] ?? 'Gênero não mapeado';
 }
 
 Color _genreColor(int id) => switch (id) {
-  27 || 80 => const Color(0xFFB3263E), // Terror / Crime: vermelho-sangue
-  28 || 12 => const Color(0xFFE87524), // Ação / Aventura: laranja vibrante
-  53 || 9648 => const Color(0xFF34516F), // Suspense / Mistério: azul escuro
-  878 => const Color(0xFF16BDEB), // Ficção científica: ciano elétrico
-  14 => const Color(0xFF9B59B6), // Fantasia: roxo intenso
-  10749 => const Color(0xFFE78AAE), // Romance: rosa suave
-  35 => const Color(0xFFE9B92E), // Comédia: amarelo
-  18 => const Color(0xFF8A7562), // Drama: tons terrosos
-  16 => const Color(0xFF18A999), // Animação: verde-azulado
-  99 => const Color(0xFF718096), // Documentário: cinza-azulado
-  10751 => const Color(0xFF43A66D), // Família: verde
+  27 => const Color(0xFFE53955),       // Terror
+  80 => const Color(0xFF9C315B),       // Crime
+  28 || 10759 => const Color(0xFFFF7A30), // Ação
+  12 => const Color(0xFFD99A28),       // Aventura
+  53 => const Color(0xFF4169E1),       // Thriller
+  9648 => const Color(0xFF6750A4),     // Mistério
+  878 || 10765 => const Color(0xFF00AFC1), // Ficção científica
+  14 => const Color(0xFF9B59B6),       // Fantasia
+  10749 => const Color(0xFFE56AA6),    // Romance
+  35 => const Color(0xFFF2C230),       // Comédia
+  18 || 10766 => const Color(0xFF9A725B), // Drama
+  16 => const Color(0xFF20A88A),       // Animação
+  99 => const Color(0xFF6886A5),       // Documentário
+  10751 || 10762 => const Color(0xFF43A66D), // Família
+  37 => const Color(0xFFB87942),       // Faroeste
+  36 => const Color(0xFF8D6E63),       // História
+  10752 || 10768 => const Color(0xFF596B8A), // Guerra
+  10763 => const Color(0xFF26A69A),    // Investigação / notícias
+  10402 => const Color(0xFFB45FC5),    // Música
+  10764 => const Color(0xFF7D9B50),
+  10767 => const Color(0xFF4E9AA8),
+  10770 => const Color(0xFF8A8F98),
   _ => const Color(0xFF68758A),
 };
 
@@ -594,7 +615,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     'Ficção científica': 878,
     'Mistério': 9648,
     'Romance': 10749,
-    'Suspense': 53,
+    'Thriller': 53,
+    'Faroeste': 37,
+    'História': 36,
+    'Guerra': 10752,
+    'Investigação': 10763,
     'Terror': 27,
   };
 
@@ -739,13 +764,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ...List.generate(DateTime.now().year - 1949, (i) => DateTime.now().year - i)
                   .map((year) => DropdownMenuItem<int?>(value: year, child: Text('$year'))),
               ],
-              onChanged: (value) { setState(() => _year = value); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _year = value); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
             ),
             _filter<int?>(
               label: 'Gênero',
               value: _genreId,
               items: _genres.entries.map((entry) => DropdownMenuItem<int?>(value: entry.value, child: Text(entry.key))).toList(),
-              onChanged: (value) { setState(() => _genreId = value); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _genreId = value); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
             ),
             _filter<String>(
               label: 'Classificação',
@@ -753,7 +778,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               items: const ['Todos', 'L', '10', '12', '14', '16', '18']
                 .map((value) => DropdownMenuItem(value: value, child: Text(value == 'Todos' ? value : value == 'L' ? 'Livre' : '$value anos'))
                 ).toList(),
-              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
             ),
             _filter<String>(
               label: 'Ordenar',
