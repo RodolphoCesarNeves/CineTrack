@@ -507,7 +507,7 @@ Widget _providerBadges(MediaItem item) {
       ...List.generate(item.providerNames.length, (index) {
         final name = item.providerNames[index];
         final logo = index < item.providerLogoUrls.length ? item.providerLogoUrls[index] : null;
-        return Tooltip(message: name, child: logo == null
+        return Tooltip(message: name, child: logo == null || logo.isEmpty
           ? Chip(label: Text(name), visualDensity: VisualDensity.compact)
           : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(
               logo, width: 28, height: 28, fit: BoxFit.cover,
