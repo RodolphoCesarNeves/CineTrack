@@ -76,16 +76,14 @@ class MediaRepository {
     String? certification;
     if (type == MediaType.movie) {
       final releases = _asList(_asMap(data['release_dates'])?['results']) ?? const [];
-      certification = _movieCertification(releases, 'BR') ??
-          _movieCertification(releases, 'US');
+      certification = _movieCertification(releases, 'BR');
     } else {
       final ratings = _asList(_asMap(data['content_ratings'])?['results']) ?? const [];
-      certification = _seriesCertification(ratings, 'BR') ??
-          _seriesCertification(ratings, 'US');
+      certification = _seriesCertification(ratings, 'BR');
     }
     final providersData = await client.getJson('$workerBaseUrl/api/${type == MediaType.series ? 'tv' : 'movie'}/$id/providers');
     final results = _asMap(providersData?['results']);
-    final brazil = _asMap(results?['BR']) ?? _asMap(results?['US']);
+    final brazil = _asMap(results?['BR']);
     final providerRows = [...?_asList(brazil?['flatrate']), ...?_asList(brazil?['free']),
       ...?_asList(brazil?['ads']), ...?_asList(brazil?['rent']), ...?_asList(brazil?['buy'])];
     final seenProviders = <String>{};
@@ -93,6 +91,8 @@ class MediaRepository {
       .where((row) => seenProviders.add(row['provider_name']?.toString() ?? '')).toList();
     return {
       'status': data['status']?.toString(),
+      'genre_ids': (_asList(data['genres']) ?? const []).map(_asMap).whereType<Map<String, dynamic>>()
+          .map((genre) => genre['id']).whereType<num>().map((id) => id.toInt()).toList(),
       'end_year': _year((data['last_air_date'] ?? data['release_date'])?.toString()),
       'vote_count': (data['vote_count'] as num?)?.toInt(),
       'provider_names': providers.map((row) => row['provider_name'].toString()).toList(),
