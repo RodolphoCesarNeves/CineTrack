@@ -273,3 +273,60 @@ test("year-only movie discovery calls Discover with the movie release year", asy
   assert.equal(upstreamUrl.searchParams.get("primary_release_year"), "2027");
   assert.equal(body.results.length, 1);
 });
+
+
+test("filtered title search paginates Discover and finds matches beyond the first page", async () => {
+  const requestedPages = [];
+  globalThis.fetch = async url => {
+    const parsed = new URL(url);
+    requestedPages.push(parsed.searchParams.get("page"));
+    const page = Number(parsed.searchParams.get("page"));
+    return Response.json({
+      page,
+      total_pages: 6,
+      results: page === 1
+        ? [{ id: 1, title: "Resultado irrelevante", release_date: "2024-01-01" }]
+        : page === 3
+          ? [{ id: 250307, name: "The Pitt", first_air_date: "2025-01-09", genre_ids: [18] }]
+          : [],
+    });
+  };
+  const response = await call("/api/search?q=the%20pitt&type=tv&year=2025");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(requestedPages, ["1", "2", "3", "4", "5"]);
+  assert.equal(body.results.length, 1);
+  assert.equal(body.results[0].id, "250307");
+  assert.equal(body.results[0].type, "tv");
+});
+
+test("invalid year, genre and Brazilian certification are rejected", async () => {
+  globalThis.fetch = () => assert.fail("invalid filters must not call TMDB");
+  assert.equal((await call("/api/search?type=movie&year=20x5")).status, 400);
+  assert.equal((await call("/api/search?type=movie&year=2025&genre=drama")).status, 400);
+  assert.equal((await call("/api/search?type=movie&year=2025&certification=TV-MA")).status, 400);
+});
+
+test("The Pitt Brazilian metadata endpoints return dedicated TMDB resources", async () => {
+  const paths = [];
+  globalThis.fetch = async url => {
+    const pathname = new URL(url).pathname;
+    paths.push(pathname);
+    if (pathname.endsWith("/content_ratings")) {
+      return Response.json({ results: [{ iso_3166_1: "BR", rating: "14" }] });
+    }
+    if (pathname.endsWith("/watch/providers")) {
+      return Response.json({ results: { BR: { flatrate: [
+        { provider_name: "Prime Video", logo_path: "/prime.png" },
+      ] } } });
+    }
+    return Response.json({ id: 250307, name: "The Pitt" });
+  };
+  const details = await (await call("/api/tv/250307")).json();
+  const ratings = await (await call("/api/tv/250307/content-ratings")).json();
+  const providers = await (await call("/api/tv/250307/providers")).json();
+  assert.equal(details.id, 250307);
+  assert.equal(ratings.results.find(row => row.iso_3166_1 === "BR").rating, "14");
+  assert.equal(providers.results.BR.flatrate[0].provider_name, "Prime Video");
+  assert.deepEqual(paths, ["/3/tv/250307", "/3/tv/250307/content_ratings", "/3/tv/250307/watch/providers"]);
+});
