@@ -604,6 +604,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     super.dispose();
   }
 
+  bool get _hasActiveFilters => _year != null || _genreId != null || _certification != 'Todos' || _sort == 'rating';
+
   Future<void> _search() async {
     FocusScope.of(context).unfocus();
     await context.read<AppState>().searchMedia(
@@ -612,6 +614,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       year: _year,
       genreId: _genreId,
       certification: _certification == 'Todos' ? null : _certification,
+      sortBy: _sort,
     );
   }
 
@@ -726,7 +729,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 DropdownMenuItem(value: 'movie', child: Text('Filmes')),
                 DropdownMenuItem(value: 'tv', child: Text('Séries')),
               ],
-              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_controller.text.trim().isNotEmpty) _search(); },
+              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_hasActiveFilters) _search(); },
             ),
             _filter<int?>(
               label: 'Ano',
@@ -758,10 +761,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               items: const [
                 DropdownMenuItem(value: 'popular', child: Text('Popularidade')),
                 DropdownMenuItem(value: 'title', child: Text('Nome A–Z')),
-                DropdownMenuItem(value: 'rating', child: Text('Maior nota')),
+                DropdownMenuItem(value: 'rating', child: Text('Mais bem avaliados')),
                 DropdownMenuItem(value: 'newest', child: Text('Mais recentes')),
               ],
-              onChanged: (value) => setState(() => _sort = value ?? 'popular'),
+              onChanged: (value) { setState(() => _sort = value ?? 'popular'); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
             ),
           ]),
           const SizedBox(height: 16),
@@ -776,7 +779,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               OutlinedButton.icon(onPressed: _search, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
             ])))
           else if (results.isEmpty)
-            const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Pesquise para encontrar filmes e séries.')))
+            const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Informe um termo de busca ou selecione um filtro para encontrar filmes e séries.')))
           else
             LayoutBuilder(builder: (context, constraints) {
               final columns = (constraints.maxWidth / 145).floor().clamp(2, 6).toInt();
