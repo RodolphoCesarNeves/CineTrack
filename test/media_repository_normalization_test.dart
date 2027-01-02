@@ -20,6 +20,7 @@ void main() {
             'release_date': '2024-05-01',
             'poster_path': '/poster.jpg',
             'vote_average': 7.8,
+            'vote_count': 456,
           },
           {
             'id': 202,
@@ -35,6 +36,7 @@ void main() {
       expect(items[0].year, 2024);
       expect(items[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
       expect(items[0].rating, 7.8);
+      expect(items[0].voteCount, 456);
       expect(items[1].type, MediaType.series);
       expect(items[1].title, 'Série de teste');
     });
