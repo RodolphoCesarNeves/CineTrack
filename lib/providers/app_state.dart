@@ -125,7 +125,9 @@ class AppState extends ChangeNotifier {
   bool isLoadingSeasons(String id) => _loadingSeasonIds.contains(id);
   final Set<String> _loadingSeasonIds = {};
   final Set<String> _loadingMetadataIds = {};
+  final Set<String> _loadedMetadataIds = {};
   bool isLoadingMetadata(String id) => _loadingMetadataIds.contains(id);
+  bool hasLoadedMetadata(String id) => _loadedMetadataIds.contains(id);
 
   Future<void> loadMediaMetadata(String mediaId) async {
     final index = _items.indexWhere((item) => item.id == mediaId);
@@ -140,6 +142,7 @@ class AppState extends ChangeNotifier {
       }
       final metadata = await repository.fetchMediaMetadata(mediaId, item.type);
       if (metadata == null) return;
+      _loadedMetadataIds.add(mediaId);
       final current = _items.indexWhere((entry) => entry.id == mediaId);
       if (current < 0) return;
       _items[current] = _items[current].copyWith(
