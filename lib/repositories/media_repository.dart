@@ -17,9 +17,9 @@ class MediaRepository {
   final String traktClientId;
   final String workerBaseUrl;
 
-  Future<Map<String, dynamic>?> search(String query, {String type = 'multi', int? year, int? genreId, String? certification}) async {
+  Future<Map<String, dynamic>?> search(String query, {String type = 'multi', int? year, int? genreId, String? certification, String sortBy = 'popular'}) async {
     final term = query.trim();
-    if (term.isEmpty) return null;
+    if (term.isEmpty && year == null && genreId == null && certification == null && sortBy != 'rating') return null;
 
     String? failure;
     try {
@@ -35,6 +35,7 @@ class MediaRepository {
           if (year != null) 'year': year,
           if (genreId != null) 'genre': genreId,
           if (certification != null && certification != 'Todos') 'certification': certification,
+          'sort': sortBy == 'rating' ? 'rating' : 'popular',
         },
       );
       if (_has(data, 'results')) return _tag(data, 'tmdb');
