@@ -14,11 +14,10 @@ class WatchScreen extends StatefulWidget {
 
 class _WatchScreenState extends State<WatchScreen> {
   String _statusFilter = 'Todos';
-  final Set<String> _metadataRequested = {};
-
   void _loadMissingMetadata(AppState state, List<MediaItem> series) {
     for (final item in series) {
-      if (!item.id.startsWith('tmdb:') || !_metadataRequested.add(item.id)) continue;
+      final missingMetadata = item.certification == null || item.providerNames.isEmpty;
+      if (!item.id.startsWith('tmdb:') || !missingMetadata || state.isLoadingMetadata(item.id)) continue;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) state.loadMediaMetadata(item.id);
       });
