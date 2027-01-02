@@ -196,3 +196,39 @@ test("watch provider route returns TMDB streaming availability for a media ID", 
   assert.equal(body.results.BR.flatrate[0].provider_name, "Globoplay");
   assert.equal((await call("/api/tv/1399/providers")).status, 200);
 });
+
+
+test("filter-only discovery returns movie and TV results without a search term", async () => {
+  const urls = [];
+  globalThis.fetch = async url => {
+    urls.push(new URL(url));
+    return Response.json({ results: [{ id: urls.length, title: "Resultado", name: "Resultado",
+      release_date: "2026-01-01", first_air_date: "2026-01-01", vote_average: 8.4, genre_ids: [28] }] });
+  };
+  const response = await call("/api/search?type=multi&year=2026&genre=28");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(urls.map(url => url.pathname), ["/3/discover/movie", "/3/discover/tv"]);
+  assert.equal(urls[0].searchParams.get("primary_release_year"), "2026");
+  assert.equal(urls[1].searchParams.get("first_air_date_year"), "2026");
+  assert.equal(urls[0].searchParams.get("with_genres"), "28");
+  assert.equal(body.results.length, 2);
+});
+
+test("top-rated discovery sorts by vote average and excludes low-vote noise", async () => {
+  let upstreamUrl;
+  globalThis.fetch = async url => {
+    upstreamUrl = new URL(url);
+    return Response.json({ results: [{ id: 1, title: "Avaliado", vote_average: 9.1 }] });
+  };
+  const response = await call("/api/search?type=multi&sort=rating");
+  assert.equal(response.status, 200);
+  assert.equal(upstreamUrl.pathname, "/3/discover/movie");
+  assert.equal(upstreamUrl.searchParams.get("sort_by"), "vote_average.desc");
+  assert.equal(upstreamUrl.searchParams.get("vote_count.gte"), "50");
+});
+
+test("search without a term or filters is rejected", async () => {
+  const response = await call("/api/search?type=multi");
+  assert.equal(response.status, 400);
+});
