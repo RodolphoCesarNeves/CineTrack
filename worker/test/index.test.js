@@ -245,3 +245,31 @@ test("title-free discovery requires a year before calling TMDB", async () => {
     message: "Selecione um ano para pesquisar sem informar um título.",
   });
 });
+
+
+test("dedicated Brazilian TV ratings and movie release-date routes use TMDB endpoints", async () => {
+  const paths = [];
+  globalThis.fetch = async url => {
+    paths.push(new URL(url).pathname);
+    return Response.json({ results: [] });
+  };
+  assert.equal((await call("/api/tv/250307/content-ratings")).status, 200);
+  assert.equal((await call("/api/movie/603/release-dates")).status, 200);
+  assert.deepEqual(paths, ["/3/tv/250307/content_ratings", "/3/movie/603/release_dates"]);
+});
+
+test("year-only movie discovery calls Discover with the movie release year", async () => {
+  let upstreamUrl;
+  globalThis.fetch = async url => {
+    upstreamUrl = new URL(url);
+    return Response.json({ page: 1, total_pages: 1, total_results: 1, results: [{
+      id: 603, title: "Resultado de teste", release_date: "2027-01-01", genre_ids: [18],
+    }] });
+  };
+  const response = await call("/api/search?type=movie&year=2027");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(upstreamUrl.pathname, "/3/discover/movie");
+  assert.equal(upstreamUrl.searchParams.get("primary_release_year"), "2027");
+  assert.equal(body.results.length, 1);
+});
