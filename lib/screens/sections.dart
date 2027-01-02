@@ -89,6 +89,9 @@ class _WatchScreenState extends State<WatchScreen> {
                     style: TextStyle(color: _seriesTrackingStatusColor(item), fontWeight: FontWeight.w600)),
                 ]),
                 if (item.rating != null) _catalogueRating(item.rating!),
+                if (item.genreIds.isNotEmpty)
+                  Text('Gêneros: ${item.genreIds.map(_genreNameShared).join(' • ')}',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
                 _certificationBadge(item.certification),
                 _providerBadges(item),
               ]),
@@ -476,11 +479,21 @@ Widget _certificationBadge(String? value) {
 }
 
 Widget _providerBadges(MediaItem item) {
-  if (item.providerNames.isEmpty) return const SizedBox.shrink();
-  return Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(
+  if (item.providerNames.isEmpty) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 5),
+      child: Text('Disponibilidade no Brasil não informada pelo TMDB',
+        style: TextStyle(color: Colors.grey, fontSize: 12)),
+    );
+  }
+  return Padding(padding: const EdgeInsets.only(top: 6), child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('Onde assistir no Brasil', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      Wrap(
     spacing: 6, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      const Text('Onde assistir:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ...List.generate(item.providerNames.length, (index) {
         final name = item.providerNames[index];
         final logo = index < item.providerLogoUrls.length ? item.providerLogoUrls[index] : null;
@@ -491,6 +504,10 @@ Widget _providerBadges(MediaItem item) {
               errorBuilder: (_, __, ___) => Chip(label: Text(name), visualDensity: VisualDensity.compact),
             )));
       }),
+      ]),
+      const SizedBox(height: 3),
+      const Text('Disponibilidade: TMDB / JustWatch',
+        style: TextStyle(fontSize: 10, color: Colors.grey)),
     ],
   ));
 }
