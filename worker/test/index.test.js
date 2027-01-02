@@ -38,6 +38,7 @@ test("search uses the Bearer token and returns safe catalogue fields", async () 
         poster_path: "/matrix.jpg",
         release_date: "1999-03-31",
         vote_average: 8.2,
+        vote_count: 1234,
       }],
     });
   };
