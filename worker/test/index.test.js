@@ -234,3 +234,14 @@ test("search without a term or filters is rejected", async () => {
   const response = await call("/api/search?type=multi");
   assert.equal(response.status, 400);
 });
+
+
+test("title-free discovery requires a year before calling TMDB", async () => {
+  globalThis.fetch = () => assert.fail("a year is required before calling TMDB");
+  const response = await call("/api/search?type=movie&genre=35");
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), {
+    error: "year_required",
+    message: "Selecione um ano para pesquisar sem informar um título.",
+  });
+});
