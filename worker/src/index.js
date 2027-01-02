@@ -70,6 +70,11 @@ export default {
       const sort = url.searchParams.get("sort") || "popular";
       if (!["popular", "rating"].includes(sort)) return json({ error: "invalid_sort" }, 400);
       const hasFilters = Boolean(year || genre || certification || sort === "rating");
+      // Without a title, require a year to keep Discover queries bounded.
+      if (!query && !year) return json({
+        error: "year_required",
+        message: "Selecione um ano para pesquisar sem informar um título.",
+      }, 400);
       if (!query && !hasFilters) return json({ error: "missing_search_criteria", message: "Informe um termo ou filtro." }, 400);
       const endpoints = hasFilters && type === "multi"
         ? ["movie", "tv"]
