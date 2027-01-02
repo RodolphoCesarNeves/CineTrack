@@ -59,8 +59,8 @@ export default {
     if (url.pathname === "/api/search") {
       const query = (url.searchParams.get("q") || "").trim();
       const type = url.searchParams.get("type") || "multi";
-      if (query.length > 120 || (query.length === 1)) {
-        return json({ error: "invalid_query", message: "A busca deve ter pelo menos 2 caracteres." }, 400);
+      if (query.length > 120 || query.length === 1) {
+        return json({ error: "invalid_query", message: "A busca deve ter entre 2 e 120 caracteres." }, 400);
       }
       if (!["multi", "movie", "tv"].includes(type)) return json({ error: "invalid_type" }, 400);
 
@@ -68,23 +68,29 @@ export default {
       const genre = url.searchParams.get("genre");
       const certification = url.searchParams.get("certification");
       const sort = url.searchParams.get("sort") || "popular";
+      if (year && !/^\\d{4}$/.test(year)) return json({ error: "invalid_year" }, 400);
+      if (genre && !/^\\d+$/.test(genre)) return json({ error: "invalid_genre" }, 400);
+      if (certification && !["L", "10", "12", "14", "16", "18"].includes(certification)) {
+        return json({ error: "invalid_certification" }, 400);
+      }
       if (!["popular", "rating"].includes(sort)) return json({ error: "invalid_sort" }, 400);
-      const hasFilters = Boolean(year || genre || certification || sort === "rating");
-      // Without a title, require a year to keep Discover queries bounded.
       if (!query && !year) return json({
         error: "year_required",
         message: "Selecione um ano para pesquisar sem informar um título.",
       }, 400);
-      if (!query && !hasFilters) return json({ error: "missing_search_criteria", message: "Informe um termo ou filtro." }, 400);
-      const endpoints = hasFilters && type === "multi"
+
+      const hasDiscoverFilters = Boolean(year || genre || certification || sort === "rating");
+      const endpoints = hasDiscoverFilters && type === "multi"
         ? ["movie", "tv"]
         : [type === "movie" ? "movie" : type === "tv" ? "tv" : "multi"];
-      const requests = endpoints.map(async mediaKind => {
-        const endpoint = hasFilters
+      const pages = query && hasDiscoverFilters ? 5 : 1;
+      const requests = endpoints.flatMap(mediaKind => Array.from({ length: pages }, (_, index) => {
+        const endpoint = hasDiscoverFilters
           ? `discover/${mediaKind}`
           : mediaKind === "movie" ? "search/movie" : mediaKind === "tv" ? "search/tv" : "search/multi";
         const params = {
-          query: hasFilters ? undefined : query,
+          query: hasDiscoverFilters ? undefined : query,
+          page: index + 1,
           language: "pt-BR",
           region: "BR",
           include_adult: "false",
@@ -95,23 +101,22 @@ export default {
           sort_by: sort === "rating" ? "vote_average.desc" : "popularity.desc",
           ...(sort === "rating" ? { "vote_count.gte": 50 } : {}),
         };
-        const response = await tmdbRequest(endpoint, env, params);
-        if (!response.ok) return { response };
-        return { payload: await response.json() };
-      });
+        return (async () => {
+          const response = await tmdbRequest(endpoint, env, params);
+          if (!response.ok) return { response };
+          return { mediaKind, payload: await response.json() };
+        })();
+      }));
       const settled = await Promise.all(requests);
       const failed = settled.find(result => result.response);
       if (failed) return failed.response;
-      const payloads = settled.map(result => result.payload);
-      // TMDB Discover exposes structured filters, but does not document
-      // "with_text_query". Apply the free-text term locally to the returned
-      // Discover page instead of sending an unsupported parameter that may be ignored.
+
       const normalizedTerm = query.toLocaleLowerCase("pt-BR");
-      const results = payloads.flatMap((payload, index) => (payload.results || [])
+      const results = settled.flatMap(({ mediaKind, payload }) => (payload.results || [])
         .filter(item => item.media_type !== "person")
         .map(item => ({
           id: String(item.id),
-          type: item.media_type || (endpoints[index] === "movie" ? "movie" : endpoints[index] === "tv" ? "tv" : "movie"),
+          type: item.media_type || (mediaKind === "movie" ? "movie" : mediaKind === "tv" ? "tv" : "movie"),
           title: item.title || item.name || "",
           original_title: item.original_title || item.original_name || "",
           overview: item.overview || "",
@@ -125,9 +130,8 @@ export default {
           vote_count: item.vote_count ?? null,
           genre_ids: item.genre_ids || [],
         })))
-        .filter(item => !query || [
-          item.title, item.original_title, item.overview,
-        ].some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedTerm)));
+        .filter(item => !query || [item.title, item.original_title]
+          .some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedTerm)));
       const unique = [...new Map(results.map(item => [`${item.type}:${item.id}`, item])).values()];
       return json({ provider: "tmdb", page: 1, total_results: unique.length, results: unique });
     }
