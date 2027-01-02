@@ -113,6 +113,7 @@ export default {
           status: item.status || null,
           certification: item.certification || null,
           vote_average: item.vote_average ?? null,
+          vote_count: item.vote_count ?? null,
           genre_ids: item.genre_ids || [],
         })))
         .filter(item => !hasFilters || [
