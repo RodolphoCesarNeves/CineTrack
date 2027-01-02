@@ -112,7 +112,10 @@ test("multi search with filters queries both movie and TV catalogues", async () 
   };
   const response = await call("/api/search?q=matrix&type=multi&year=1999");
   assert.equal(response.status, 200);
-  assert.deepEqual(paths, ["/3/discover/movie", "/3/discover/tv"]);
+  assert.deepEqual(paths, [
+    ...Array(5).fill("/3/discover/movie"),
+    ...Array(5).fill("/3/discover/tv"),
+  ]);
 });
 
 test("TV detail and season routes are restricted to numeric IDs", async () => {
