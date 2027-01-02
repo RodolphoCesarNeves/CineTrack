@@ -263,6 +263,7 @@ class AppState extends ChangeNotifier {
           'rateLimited' => 'O catálogo recebeu muitas solicitações. Aguarde um pouco e tente novamente.',
           'timeout' => 'O catálogo demorou para responder. Verifique a conexão e tente novamente.',
           'network' => 'Sem conexão com o catálogo. Verifique sua internet e tente novamente.',
+          'yearRequired' => 'Selecione um ano para pesquisar sem informar um título.',
           'unavailable' || 'invalidResponse' => 'O catálogo está temporariamente indisponível. Tente novamente.',
           _ => 'Nenhum resultado encontrado.',
         };
