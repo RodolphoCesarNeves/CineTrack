@@ -74,12 +74,19 @@ class MediaRepository {
     final endpoint = type == MediaType.series ? '$workerBaseUrl/api/tv/$id' : '$workerBaseUrl/api/movie/$id';
     final data = await client.getJson(endpoint);
     if (data == null) return null;
+
+    // TMDB exposes Brazilian ratings and streaming availability as dedicated
+    // sub-resources. Fetch them independently so a missing field in the
+    // localized details response cannot silently erase valid BR metadata.
+    final certificationData = type == MediaType.series
+        ? await client.getJson('$workerBaseUrl/api/tv/$id/content-ratings')
+        : await client.getJson('$workerBaseUrl/api/movie/$id/release-dates');
     String? certification;
     if (type == MediaType.movie) {
-      final releases = _asList(_asMap(data['release_dates'])?['results']) ?? const [];
+      final releases = _asList(certificationData?['results']) ?? const [];
       certification = _movieCertification(releases, 'BR');
     } else {
-      final ratings = _asList(_asMap(data['content_ratings'])?['results']) ?? const [];
+      final ratings = _asList(certificationData?['results']) ?? const [];
       certification = _seriesCertification(ratings, 'BR');
     }
     final providersData = await client.getJson('$workerBaseUrl/api/${type == MediaType.series ? 'tv' : 'movie'}/$id/providers');
