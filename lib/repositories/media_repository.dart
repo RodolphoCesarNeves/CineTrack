@@ -128,23 +128,6 @@ class MediaRepository {
     return null;
   }
 
-  String _mapUsMovieRating(String value) => switch (value.toUpperCase()) {
-    'G' => 'L',
-    'PG' => '10',
-    'PG-13' => '12',
-    'R' => '16',
-    'NC-17' => '18',
-    _ => value,
-  };
-
-  String _mapUsTvRating(String value) => switch (value.toUpperCase()) {
-    'TV-Y' || 'TV-G' => 'L',
-    'TV-Y7' || 'TV-PG' => '10',
-    'TV-14' => '14',
-    'TV-MA' => '18',
-    _ => value,
-  };
-
   Future<List<Season>> fetchSeasons(String mediaId) async {
     if (!mediaId.startsWith('tmdb:')) return const [];
     final showId = mediaId.substring(5);
