@@ -68,8 +68,8 @@ export default {
       const genre = url.searchParams.get("genre");
       const certification = url.searchParams.get("certification");
       const sort = url.searchParams.get("sort") || "popular";
-      if (year && !/^\\d{4}$/.test(year)) return json({ error: "invalid_year" }, 400);
-      if (genre && !/^\\d+$/.test(genre)) return json({ error: "invalid_genre" }, 400);
+      if (year && !/^\d{4}$/.test(year)) return json({ error: "invalid_year" }, 400);
+      if (genre && !/^\d+$/.test(genre)) return json({ error: "invalid_genre" }, 400);
       if (certification && !["L", "10", "12", "14", "16", "18"].includes(certification)) {
         return json({ error: "invalid_certification" }, 400);
       }
