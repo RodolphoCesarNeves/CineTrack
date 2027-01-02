@@ -15,6 +15,9 @@ class MediaItem {
     this.status,
     this.certification,
     this.rating,
+    this.voteCount,
+    this.providerNames = const [],
+    this.providerLogoUrls = const [],
     this.personalRating,
     this.genreIds = const [],
     this.runtimeMinutes,
@@ -36,6 +39,8 @@ class MediaItem {
   final int? year, endYear, runtimeMinutes;
   final String? status, certification;
   final double? rating;
+  final int? voteCount;
+  final List<String> providerNames, providerLogoUrls;
   /// User's own 1–5 star rating, separate from the catalogue score.
   final int? personalRating;
   final List<int> genreIds;
@@ -55,7 +60,7 @@ class MediaItem {
     'id': id, 'title': title, 'type': type.name, 'overview': overview,
     'poster_url': posterUrl, 'backdrop_url': backdropUrl, 'year': year, 'end_year': endYear,
     'status': status, 'certification': certification,
-    'rating': rating, 'personal_rating': personalRating, 'genre_ids': genreIds,
+    'rating': rating, 'vote_count': voteCount, 'provider_names': providerNames, 'provider_logo_urls': providerLogoUrls, 'personal_rating': personalRating, 'genre_ids': genreIds,
     'runtime_minutes': runtimeMinutes, 'total_episodes': totalEpisodes,
     'watched_episodes': watchedEpisodes, 'is_favorite': isFavorite,
     'is_watched': isWatched, 'is_watchlisted': isWatchlisted, 'is_started': isStarted, 'is_tracked': isTracked,
@@ -76,6 +81,9 @@ class MediaItem {
     status: json['status'] as String?,
     certification: json['certification'] as String?,
     rating: (json['rating'] as num?)?.toDouble(),
+    voteCount: (json['vote_count'] as num?)?.toInt(),
+    providerNames: (json['provider_names'] as List? ?? const []).whereType<String>().toList(),
+    providerLogoUrls: (json['provider_logo_urls'] as List? ?? const []).whereType<String>().toList(),
     personalRating: (json['personal_rating'] as num?)?.toInt(),
     genreIds: (json['genre_ids'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
     runtimeMinutes: json['runtime_minutes'] as int?,
@@ -107,6 +115,9 @@ class MediaItem {
     bool? isStarted,
     bool? isTracked,
     int? personalRating,
+    int? voteCount,
+    List<String>? providerNames,
+    List<String>? providerLogoUrls,
     List<int>? genreIds,
     List<Season>? seasons,
     DateTime? createdAt,
@@ -117,7 +128,7 @@ class MediaItem {
     posterUrl: posterUrl ?? this.posterUrl,
     backdropUrl: backdropUrl ?? this.backdropUrl,
     year: year, endYear: endYear ?? this.endYear, status: status ?? this.status,
-    certification: certification ?? this.certification, rating: rating, personalRating: personalRating ?? this.personalRating, genreIds: genreIds ?? this.genreIds, runtimeMinutes: runtimeMinutes,
+    certification: certification ?? this.certification, rating: rating, voteCount: voteCount ?? this.voteCount, providerNames: providerNames ?? this.providerNames, providerLogoUrls: providerLogoUrls ?? this.providerLogoUrls, personalRating: personalRating ?? this.personalRating, genreIds: genreIds ?? this.genreIds, runtimeMinutes: runtimeMinutes,
     totalEpisodes: totalEpisodes ?? this.totalEpisodes,
     watchedEpisodes: watchedEpisodes ?? this.watchedEpisodes,
     isFavorite: isFavorite ?? this.isFavorite,
