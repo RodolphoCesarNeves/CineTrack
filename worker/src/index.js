@@ -59,15 +59,18 @@ export default {
     if (url.pathname === "/api/search") {
       const query = (url.searchParams.get("q") || "").trim();
       const type = url.searchParams.get("type") || "multi";
-      if (query.length < 2 || query.length > 120) {
-        return json({ error: "invalid_query", message: "Informe uma busca entre 2 e 120 caracteres." }, 400);
+      if (query.length > 120 || (query.length === 1)) {
+        return json({ error: "invalid_query", message: "A busca deve ter pelo menos 2 caracteres." }, 400);
       }
       if (!["multi", "movie", "tv"].includes(type)) return json({ error: "invalid_type" }, 400);
 
       const year = url.searchParams.get("year");
       const genre = url.searchParams.get("genre");
       const certification = url.searchParams.get("certification");
-      const hasFilters = Boolean(year || genre || certification);
+      const sort = url.searchParams.get("sort") || "popular";
+      if (!["popular", "rating"].includes(sort)) return json({ error: "invalid_sort" }, 400);
+      const hasFilters = Boolean(year || genre || certification || sort === "rating");
+      if (!query && !hasFilters) return json({ error: "missing_search_criteria", message: "Informe um termo ou filtro." }, 400);
       const endpoints = hasFilters && type === "multi"
         ? ["movie", "tv"]
         : [type === "movie" ? "movie" : type === "tv" ? "tv" : "multi"];
@@ -84,7 +87,8 @@ export default {
           ...(mediaKind === "tv" && year ? { first_air_date_year: year } : {}),
           ...(genre ? { with_genres: genre } : {}),
           ...(certification ? { certification_country: "BR", certification } : {}),
-          sort_by: "popularity.desc",
+          sort_by: sort === "rating" ? "vote_average.desc" : "popularity.desc",
+          ...(sort === "rating" ? { "vote_count.gte": 50 } : {}),
         };
         const response = await tmdbRequest(endpoint, env, params);
         if (!response.ok) return { response };
@@ -116,7 +120,7 @@ export default {
           vote_count: item.vote_count ?? null,
           genre_ids: item.genre_ids || [],
         })))
-        .filter(item => !hasFilters || [
+        .filter(item => !query || [
           item.title, item.original_title, item.overview,
         ].some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedTerm)));
       const unique = [...new Map(results.map(item => [`${item.type}:${item.id}`, item])).values()];
