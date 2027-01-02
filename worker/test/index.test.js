@@ -58,6 +58,7 @@ test("search uses the Bearer token and returns safe catalogue fields", async () 
     backdrop_path: null,
     release_date: "1999-03-31",
     vote_average: 8.2,
+    vote_count: 1234,
     genre_ids: [],
     last_air_date: null,
     status: null,
@@ -178,4 +179,19 @@ test("network and timeout failures have distinct safe responses", async () => {
   response = await call("/api/search?q=matrix&type=movie");
   assert.equal(response.status, 504);
   assert.deepEqual(await response.json(), { error: "upstream_timeout", provider: "tmdb" });
+});
+
+
+test("watch provider route returns TMDB streaming availability for a media ID", async () => {
+  let upstreamUrl;
+  globalThis.fetch = async url => {
+    upstreamUrl = new URL(url);
+    return Response.json({ id: 603, results: { BR: { flatrate: [{ provider_name: "Globoplay" }] } } });
+  };
+  const response = await call("/api/movie/603/providers");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(upstreamUrl.pathname, "/3/movie/603/watch/providers");
+  assert.equal(body.results.BR.flatrate[0].provider_name, "Globoplay");
+  assert.equal((await call("/api/tv/1399/providers")).status, 200);
 });
