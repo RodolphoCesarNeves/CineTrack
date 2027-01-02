@@ -629,7 +629,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     super.dispose();
   }
 
-  bool get _hasActiveFilters => _year != null || _genreId != null || _certification != 'Todos' || _sort == 'rating';
   bool get _hasSearchTerm => _controller.text.trim().isNotEmpty;
   bool get _canSearch => _hasSearchTerm || _year != null;
 
