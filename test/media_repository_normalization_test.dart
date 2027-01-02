@@ -147,10 +147,8 @@ void main() {
     expect(captured?.headers.containsKey('Authorization'), isFalse);
     expect(repository.normalizeResults(response!).single.id, 'tmdb:603');
   });
-}
 
-
-test('loads Brazilian TV certification and streaming providers from dedicated TMDB endpoints', () async {
+  test('loads Brazilian TV certification and streaming providers from dedicated TMDB endpoints', () async {
   final dio = Dio();
   final requestedPaths = <String>[];
   dio.interceptors.add(InterceptorsWrapper(
@@ -196,4 +194,5 @@ test('loads Brazilian TV certification and streaming providers from dedicated TM
   expect(metadata?['certification'], '14');
   expect(metadata?['provider_names'], ['Prime Video']);
   expect(metadata?['provider_logo_urls'], ['https://image.tmdb.org/t/p/w500/prime.jpg']);
-});
+  });
+}
