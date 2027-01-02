@@ -83,9 +83,20 @@ class MediaRepository {
       certification = _seriesCertification(ratings, 'BR') ??
           _seriesCertification(ratings, 'US');
     }
+    final providersData = await client.getJson('$workerBaseUrl/api/${type == MediaType.series ? 'tv' : 'movie'}/$id/providers');
+    final results = _asMap(providersData?['results']);
+    final brazil = _asMap(results?['BR']) ?? _asMap(results?['US']);
+    final providerRows = [...?_asList(brazil?['flatrate']), ...?_asList(brazil?['free']),
+      ...?_asList(brazil?['ads']), ...?_asList(brazil?['rent']), ...?_asList(brazil?['buy'])];
+    final seenProviders = <String>{};
+    final providers = providerRows.map(_asMap).whereType<Map<String, dynamic>>()
+      .where((row) => seenProviders.add(row['provider_name']?.toString() ?? '')).toList();
     return {
       'status': data['status']?.toString(),
       'end_year': _year((data['last_air_date'] ?? data['release_date'])?.toString()),
+      'vote_count': (data['vote_count'] as num?)?.toInt(),
+      'provider_names': providers.map((row) => row['provider_name'].toString()).toList(),
+      'provider_logo_urls': providers.map((row) => _tmdbImage(row['logo_path'])).whereType<String>().toList(),
       if (certification != null) 'certification': certification,
     };
   }
@@ -230,6 +241,7 @@ class MediaRepository {
       status: row['status']?.toString(),
       certification: row['certification']?.toString(),
       rating: (row['vote_average'] as num?)?.toDouble(),
+      voteCount: (row['vote_count'] as num?)?.toInt(),
       genreIds: (row['genre_ids'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
     );
   }
