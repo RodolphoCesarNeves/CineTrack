@@ -630,9 +630,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   bool get _hasActiveFilters => _year != null || _genreId != null || _certification != 'Todos' || _sort == 'rating';
+  bool get _hasSearchTerm => _controller.text.trim().isNotEmpty;
+  bool get _canSearch => _hasSearchTerm || _year != null;
 
   Future<void> _search() async {
     FocusScope.of(context).unfocus();
+    if (!_canSearch) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe um título ou selecione um ano para habilitar os demais filtros.')),
+      );
+      return;
+    }
     await context.read<AppState>().searchMedia(
       _controller.text,
       type: _type,
@@ -737,7 +745,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 tooltip: 'Pesquisar',
-                onPressed: state.isSearching ? null : _search,
+                onPressed: state.isSearching || !_canSearch ? null : _search,
                 icon: const Icon(Icons.search),
               ),
               filled: true,
@@ -754,7 +762,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 DropdownMenuItem(value: 'movie', child: Text('Filmes')),
                 DropdownMenuItem(value: 'tv', child: Text('Séries')),
               ],
-              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_hasActiveFilters) _search(); },
+              onChanged: (value) { setState(() => _type = value ?? 'multi'); if (_canSearch) _search(); },
             ),
             _filter<int?>(
               label: 'Ano',
@@ -764,13 +772,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ...List.generate(DateTime.now().year - 1949, (i) => DateTime.now().year - i)
                   .map((year) => DropdownMenuItem<int?>(value: year, child: Text('$year'))),
               ],
-              onChanged: (value) { setState(() => _year = value); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
+              onChanged: (value) { setState(() => _year = value); if (_canSearch) _search(); },
             ),
             _filter<int?>(
               label: 'Gênero',
               value: _genreId,
               items: _genres.entries.map((entry) => DropdownMenuItem<int?>(value: entry.value, child: Text(entry.key))).toList(),
-              onChanged: (value) { setState(() => _genreId = value); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
+              onChanged: (value) { setState(() => _genreId = value); if (_canSearch) _search(); },
             ),
             _filter<String>(
               label: 'Classificação',
@@ -778,7 +786,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               items: const ['Todos', 'L', '10', '12', '14', '16', '18']
                 .map((value) => DropdownMenuItem(value: value, child: Text(value == 'Todos' ? value : value == 'L' ? 'Livre' : '$value anos'))
                 ).toList(),
-              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
+              onChanged: (value) { setState(() => _certification = value ?? 'Todos'); if (_canSearch) _search(); },
             ),
             _filter<String>(
               label: 'Ordenar',
@@ -789,11 +797,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 DropdownMenuItem(value: 'rating', child: Text('Mais bem avaliados')),
                 DropdownMenuItem(value: 'newest', child: Text('Mais recentes')),
               ],
-              onChanged: (value) { setState(() => _sort = value ?? 'popular'); if (_controller.text.trim().isNotEmpty || _hasActiveFilters) _search(); },
+              onChanged: (value) { setState(() => _sort = value ?? 'popular'); if (_canSearch) _search(); },
             ),
           ]),
           const SizedBox(height: 16),
-          if (state.isSearching)
+          if (!_canSearch)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+              child: Text('Para pesquisar sem informar um título, selecione primeiro um ano. Depois você poderá combinar gênero, classificação e ordenação.',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+            )
+          else if (state.isSearching)
             const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
           else if (state.searchError != null)
             Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(children: [
