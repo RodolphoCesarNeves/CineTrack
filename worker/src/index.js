@@ -139,6 +139,16 @@ export default {
       return tmdbRequest(path, env, { language: "pt-BR", append_to_response: seasonNumber ? undefined : "content_ratings" });
     }
 
+    const tvRatingsRoute = url.pathname.match(/^\/api\/tv\/(\d+)\/content-ratings$/);
+    if (tvRatingsRoute) {
+      return tmdbRequest(`tv/${tvRatingsRoute[1]}/content_ratings`, env);
+    }
+
+    const movieReleasesRoute = url.pathname.match(/^\/api\/movie\/(\d+)\/release-dates$/);
+    if (movieReleasesRoute) {
+      return tmdbRequest(`movie/${movieReleasesRoute[1]}/release_dates`, env);
+    }
+
     const providerRoute = url.pathname.match(/^\/api\/(movie|tv)\/(\d+)\/providers$/);
     if (providerRoute) {
       const [, kind, mediaId] = providerRoute;
