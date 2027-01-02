@@ -49,6 +49,8 @@ class _WatchScreenState extends State<WatchScreen> {
             DropdownMenuItem(value: 'Pendente', child: Text('Pendentes')),
             DropdownMenuItem(value: 'Finalizado', child: Text('Finalizadas')),
           ],
+          menuMaxHeight: 280,
+          alignment: AlignmentDirectional.centerStart,
           onChanged: (value) => setState(() => _statusFilter = value ?? 'Todos'),
         ),
         const SizedBox(height: 16),
@@ -88,6 +90,7 @@ class _WatchScreenState extends State<WatchScreen> {
                 ]),
                 if (item.rating != null) _catalogueRating(item.rating!),
                 _certificationBadge(item.certification),
+                _providerBadges(item),
               ]),
               onExpansionChanged: (expanded) { if (expanded) { state.loadMediaMetadata(item.id); state.loadSeasons(item.id); } },
               children: [
@@ -237,6 +240,8 @@ class MoviesScreen extends StatelessWidget {
                   Text('${item.year ?? 'Ano indisponível'} • ${item.runtimeMinutes == null ? 'Duração indisponível' : '${item.runtimeMinutes} min'}'),
                   if (item.rating != null) _catalogueRating(item.rating!),
                   _certificationBadge(item.certification),
+                  Text('Gêneros: ${item.genreIds.isEmpty ? 'Não informados' : item.genreIds.map(_genreNameShared).join(', ')}'),
+                  _providerBadges(item),
                   const SizedBox(height: 5),
                   Text(item.overview.isEmpty ? 'Sinopse indisponível.' : item.overview, maxLines: 3, overflow: TextOverflow.ellipsis),
                   Wrap(children: [
@@ -290,6 +295,8 @@ Future<void> _showLibraryMediaDetails(BuildContext context, MediaItem item) asyn
                 Text('Ano de encerramento: ${saved.endYear}'),
               if (saved.rating != null) _catalogueRating(saved.rating!),
               _certificationBadge(saved.certification),
+              Text('Gêneros: ${saved.genreIds.isEmpty ? 'Não informados' : saved.genreIds.map(_genreNameShared).join(', ')}'),
+              _providerBadges(saved),
               Wrap(children: [
                 IconButton(tooltip: saved.isFavorite ? 'Remover favorito' : 'Favoritar',
                   onPressed: () => state.toggleFavorite(saved.id),
@@ -430,9 +437,20 @@ String _seriesStatusText(MediaItem item) {
 
 Widget _catalogueRating(double rating) {
   final color = rating >= 9 ? Colors.green : rating >= 8 ? Colors.blue :
-    rating >= 7 ? Colors.amber : rating >= 5 ? Colors.orange : Colors.red;
-  return Text('Nota TMDB: ${rating.toStringAsFixed(1)}/10',
-    style: TextStyle(color: color, fontWeight: FontWeight.bold));
+    rating >= 7 ? Colors.amber : rating >= 6 ? Colors.orange : Colors.red;
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text('Nota TMDB: ${rating.toStringAsFixed(1)}/10',
+      style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 4),
+    SizedBox(width: 190, child: Row(children: [
+      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+        value: (rating / 10).clamp(0, 1), minHeight: 7, backgroundColor: Colors.white12,
+        valueColor: AlwaysStoppedAnimation<Color>(color),
+      ))),
+      const SizedBox(width: 8),
+      Text('${(rating * 10).round()}%', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+    ])),
+  ]);
 }
 
 Widget _certificationBadge(String? value) {
@@ -455,6 +473,26 @@ Widget _certificationBadge(String? value) {
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
     child: Text(normalized == 'L' ? 'LIVRE' : normalized,
       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)));
+}
+
+Widget _providerBadges(MediaItem item) {
+  if (item.providerNames.isEmpty) return const SizedBox.shrink();
+  return Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(
+    spacing: 6, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      const Text('Onde assistir:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      ...List.generate(item.providerNames.length, (index) {
+        final name = item.providerNames[index];
+        final logo = index < item.providerLogoUrls.length ? item.providerLogoUrls[index] : null;
+        return Tooltip(message: name, child: logo == null
+          ? Chip(label: Text(name), visualDensity: VisualDensity.compact)
+          : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(
+              logo, width: 28, height: 28, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Chip(label: Text(name), visualDensity: VisualDensity.compact),
+            )));
+      }),
+    ],
+  ));
 }
 
 String _genreNameShared(int id) {
@@ -834,8 +872,20 @@ class ListsScreen extends StatelessWidget {
                   else
                     ...selectedItems.map((item) => ListTile(
                       dense: true,
+                      leading: item.posterUrl == null
+                        ? const SizedBox(width: 48, height: 68, child: Icon(Icons.movie_outlined))
+                        : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(
+                            item.posterUrl!, width: 48, height: 68, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(width: 48, child: Icon(Icons.broken_image_outlined)),
+                          )),
                       title: Text(item.title),
-                      subtitle: Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(item.type == MediaType.series ? 'Série' : 'Filme'),
+                        if (item.rating != null) Text('TMDB ${item.rating!.toStringAsFixed(1)}/10 • ${(item.rating! * 10).round()}%'),
+                        if (item.certification != null) Text('Classificação: ${item.certification}'),
+                        if (item.genreIds.isNotEmpty) Text(item.genreIds.map(_genreNameShared).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ]),
+                      onTap: () => _showLibraryMediaDetails(context, item),
                       trailing: IconButton(
                         tooltip: 'Remover desta lista',
                         icon: const Icon(Icons.remove_circle_outline),
