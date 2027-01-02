@@ -14,6 +14,16 @@ class WatchScreen extends StatefulWidget {
 
 class _WatchScreenState extends State<WatchScreen> {
   String _statusFilter = 'Todos';
+  final Set<String> _metadataRequested = {};
+
+  void _loadMissingMetadata(AppState state, List<MediaItem> series) {
+    for (final item in series) {
+      if (!item.id.startsWith('tmdb:') || !_metadataRequested.add(item.id)) continue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) state.loadMediaMetadata(item.id);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Consumer<AppState>(builder: (context, state, _) {
@@ -23,6 +33,7 @@ class _WatchScreenState extends State<WatchScreen> {
         if (byStatus != 0) return byStatus;
         return a.title.toLowerCase().compareTo(b.title.toLowerCase());
       });
+    _loadMissingMetadata(state, orderedSeries);
     final filteredSeries = _statusFilter == 'Todos'
         ? orderedSeries
         : orderedSeries.where((item) => _seriesTrackingFilterLabel(item) == _statusFilter).toList();
